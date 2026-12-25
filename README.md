@@ -1,7 +1,31 @@
-# sj-recomp (working title)
+# space-jam-recomp
 
-Turns **your own copy** of the 1996 MS-DOS game *Space Jam* into a native program for modern computers.
-Windows works. The Mac code compiles but has never been run on a Mac.
+Turns **your own copy** of the 1996 MS-DOS game *Space Jam* into a native program for modern computers, with the best graphics and sound
+of its DOS, Saturn and PlayStation versions.
+
+![Four players, widescreen](docs/images/four-players.jpg)
+
+**Status:** plays from start to credits on Windows. Online play was only tested between copies on one computer, with simulated delays.
+The Mac code compiles but has never been run on a Mac.
+
+## Features
+
+- **1 to 4 players**, any split of teams, on one computer, a home network or the internet. Online play uses rollback, so a slow
+  connection does not make your player slow.
+- **Widescreen** matches that really show more of the court.
+- **Smooth upscaling** (xBRZ, ScaleFX), or the look of an old TV (RetroArch's CRT filters).
+- **The best of three discs.** Only the DOS one is needed; the others are used automatically if you have them. [What comes from where, and why](docs/versions.md)
+- **Settings in the game's own style** (F1): keys and controller buttons, display, sound.
+- **Mini-games** whenever you like, also online.
+- **The 7 hidden courts and 17 cheats**, once typed at the DOS prompt, in a menu.
+- 60 pictures a second. The game's own animations keep their original speed.
+
+![The same moment in the original and here](docs/images/before-after.jpg)
+*Left: DOS, 1996. Right: here, without upscaling.*
+
+| Settings | A hidden court |
+|---|---|
+| ![Settings](docs/images/settings.jpg) | ![Western town](docs/images/hidden-court.jpg) |
 
 ## Build
 
@@ -29,7 +53,7 @@ Optional, for upscaling and CRT filters: [librashader](https://github.com/Snowfl
 | Pause | Esc | | Start |
 
 - **F1** (Guide, or Back + Start on a controller): all settings, keys and cheats. **F11**: full screen. **F12**: next filter.
-- One to four players, any split of teams, up to three a side. The computer plays the rest.
+- Up to three people a side. The computer plays the rest.
 - Saves and settings are in `build/saves`.
 
 ## Online
@@ -42,34 +66,20 @@ Main menu > **Network Play**. Two to four people on two to four computers, one o
 - If others cannot join, open UDP port 7996 in the host's router.
 - Everybody needs the DOS disc and the same version of this program. The other discs make no difference.
 
-## What each disc adds
+## Fixed in the original
 
-The best version of each thing is used automatically. Nothing changes in the game itself.
-
-| | Taken from |
-|---|---|
-| Players in matches, courts, locker room, introduction videos, mini-game cards | PlayStation |
-| Player selection, portraits, buttons, Hall of Hijinx, Shoot Out, most full-screen pictures | Saturn |
-| Music, commentary | Saturn |
-| Sound effects, crowd, trophy room | DOS |
-| Controllers on Select Team, menu lettering | your choice: F1 > Display |
-
-## Changed from the original
-
-- Widescreen matches, upscaling, 4 players at one computer, online play with rollback.
-- The settings menu lists the 17 cheats that used to be typed on the command line.
-- F1 > Mini-games plays any of the six directly.
-- The seven hidden courts can be chosen (F1 > Cheats > Hidden courts). They needed `sj courts` at the DOS prompt, which picked one at random.
 - From the tournament's second game on, only the space bar left the player selection. Now the confirm button does too.
+- The mark under each player now has the colour of their controller on Select Team.
 
 ## Never share `build/`
 
 It contains the game. This repository must not: run `python tools/check_clean.py` before every commit.
 
-More: [how it works](docs/how-it-works.md), [disc formats](docs/formats.md).
+More: [the three versions compared](docs/versions.md), [disc formats](docs/formats.md), [how it works](docs/how-it-works.md).
 
 ## Licence
 
 GPL-3.0. The translator and much of the runtime come from [DoubleTroubleRecomp](https://github.com/Linkatplug/DoubleTroubleRecomp)
-(MIT) and parts of online play from cps2recomp (GPL-3.0,
-by Tommy McLeroy). Not affiliated with the owners of *Space Jam*.
+(MIT), parts of online play from cps2recomp by Tommy McLeroy (GPL-3.0).
+
+Not affiliated with the owners of *Space Jam*. The game, its characters and everything in the screenshots belong to them.

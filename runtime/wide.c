@@ -36,14 +36,25 @@ void F_000238f8(void) {
     for (i = 0; i < h; i++) memcpy(M + px + (uint32_t)i * stride, p->px + (i + y) * p->w + x, (size_t)w);
     touch(px, (uint32_t)h * stride); done[ndone - 1].x = more_x; done[ndone - 1].y = more_y;
 }
+/* A person whose player is out of sight sees them small (scale 80) next to an arrow at the edge: here, the wide picture's edge. */
+static int own_colours, ww = WIDE_W, left_now;      /* own_colours: 0 = draw exactly as the game does; ww: how wide, WIDE_W or 320 */
+static int small_one(int scale, int x) { return own_colours && scale == 80 ? left_now + (x < 160 ? 0 : ww - 320) : 0; }
 /* everything drawn takes its x in EDX and y in EBX, the marks under and beside players their x in EAX */
 #define MOVED(f) void f(void) { if (drawing) R(2) -= (uint32_t)dx; f##_orig(); }
 #define PICTURE(f, turned, flat, scaled) void f(void) { if (drawing) { \
-    int s = scaled ? (int)RD32(G(0xb5830u)) : 256; R(2) += (uint32_t)((turned ? more_x : -more_x) * s / 256 - dx); if (!flat) R(3) -= (uint32_t)(more_y * s / 256); more_x = more_y = 0; } f##_orig(); }
+    int s = scaled ? (int)RD32(G(0xb5830u)) : 256; R(2) += (uint32_t)small_one(s, (int32_t)R(2)); R(2) += (uint32_t)((turned ? more_x : -more_x) * s / 256 - dx); if (!flat) R(3) -= (uint32_t)(more_y * s / 256); more_x = more_y = 0; } f##_orig(); }
 MOVED(F_0002718c) MOVED(F_00026be8) MOVED(F_00026d38)
 PICTURE(F_00027fd0, 0, 0, 0) PICTURE(F_00028398, 1, 0, 0) PICTURE(F_000280dc, 0, 1, 0) PICTURE(F_00028230, 1, 1, 0)
 PICTURE(F_0002761c, 0, 0, 1) PICTURE(F_00027870, 1, 0, 1) PICTURE(F_00027ad0, 0, 1, 1) PICTURE(F_00027d34, 1, 1, 1)
-void F_000235d0(void) { if (drawing) R(0) -= (uint32_t)dx; F_000235d0_orig(); }
+/* The mark under a person's player (x in EAX, colour in EBX) has another colour than their controller on Select Team, which
+ * is red, yellow, green or blue (F_0002d47c in overrides.c): give it that one. */
+static uint32_t mark(uint32_t colour) {
+    static const uint32_t device[6] = {0x14e7fcu, 0x14e7f8u, 0x14e7e8u, 0x14e7f4u, 0x14e7e4u, 0x14e7ecu}, team[4] = {0x14e7e4u, 0x14e7f4u, 0x14e7e8u, 0x14e7ecu};      /* pads 1 to 4, both keyboards */
+    int i, pads = 0; for (i = 1; i <= 4; i++) pads += (int)(RD32(G(0x138d44u)) >> i & 1);
+    for (i = 0; i < 6; i++) if (colour == RD32(G(device[i]))) return RD32(G(team[(i < 4 ? i : pads + i - 4) & 3]));
+    return colour;
+}
+void F_000235d0(void) { if (drawing) { R(0) -= (uint32_t)dx; if (own_colours) R(3) = mark(R(3)); } F_000235d0_orig(); }
 
 /* the floor (0x263d4): each row of its picture starts somewhat further, for the perspective */
 #define FLOOR RD32(G(0x138708u))
@@ -71,7 +82,6 @@ static int keep(void) {
 }
 static void put_back(void) { uint32_t p; EACH_WRITTEN(p) { memcpy(M + p * 4096u, copy + p * 4096u, 4096); touched[p] &= 1; } }
 
-static int ww = WIDE_W;                             /* how wide: WIDE_W, or 320 */
 static uint8_t made[200 * WIDE_W], shown[64000]; static int have;        /* the wide picture, and the plain one it goes with */
 static int only_court;                              /* 1 = nothing but the place itself */
 static void part(int moved) {                       /* the court from `moved` pixels right of the screen's left edge */
@@ -87,7 +97,8 @@ static void whole(uint8_t *to, int left, const uint8_t *b) {
     int y; part(left); for (y = 0; y < 200; y++) memcpy(to + y * ww, b + y * 320, 320);
     if (ww > 320) { part(left + ww - 320); for (y = 0; y < 200; y++) memcpy(to + y * ww + ww / 2, b + y * 320 + ww / 2 - (ww - 320), (size_t)(ww / 2)); }
 }
-static int overlay(uint8_t *over, int left) { int n = 0, y, x; for (y = 0; y < 200; y++) for (x = 0; x < 320; x++) n += over[y * 320 + x] = shown[y * 320 + x] != made[y * ww + x - left]; return n; }
+/* what the game drew over the court: what a drawing of its own 320 pixels does not have */
+static int overlay(uint8_t *over, const uint8_t *b) { int n = 0, i; part(0); for (i = 0; i < 64000; i++) n += over[i] = shown[i] != b[i]; return n; }
 /* --- the court in its own colours: where a pixel is still the bare court's, the console's pixel of the same place */
 static uint32_t court[200 * WIDE_W]; static uint8_t bare[200 * WIDE_W]; static int have_court;
 static const Court *known_court(int floor, uint32_t at) {      /* the game loads one for a match and keeps it */
@@ -119,13 +130,13 @@ static void widen(void) {
     if (!keep()) return;
     chars_palette();
     regions = snap_regions(); drawing = rt_no_time = 1;
-    have_court = 0; better = 0; whole(made, left, b); n = overlay(over, left);
+    have_court = 0; better = 0; own_colours = 0; n = overlay(over, b); cpu = was; put_back(); own_colours = 1; left_now = left; whole(made, left, b);
     if (better_there() && enhance_use[0]) { cpu = was; put_back(); better = 1; ndone = 0; whole(made, left, b); better = 0;
         if (courts_there) { cpu = was; put_back(); only_court = 1; whole(bare, left, b); only_court = 0; cpu = was; put_back(); colour_court(left); } }
     drawing = rt_no_time = 0; put_back(); cpu = was; changed = snap_regions_back(regions);
-    /* what the game drew over the court: the player's face goes to the corner, the rest stays in the middle */
+    /* over the court: the players' faces go to the two corners, the rest stays in the middle */
     {
-      for (y = 0; y < 200; y++) for (x = 0; x < 320; x++) if (over[y * 320 + x]) { int at = y * ww + x + (y >= 170 && x >= 262 ? ww - 320 : (ww - 320) / 2); made[at] = shown[y * 320 + x]; court[at] = 0; }
+      for (y = 0; y < 200; y++) for (x = 0; x < 320; x++) if (over[y * 320 + x]) { int at = y * ww + x + (y < 174 ? (ww - 320) / 2 : x < 160 ? 0 : ww - 320); made[at] = shown[y * 320 + x]; court[at] = 0; }
       if (rt_cfg.verbose) fprintf(stderr, "[wide] camera %d,%d from %d (%d to %d), %d pixels over the court; regions changed %x\n", CAMX, CAMY, left, lo, hi, n, (unsigned)changed);
       have = n < 32000; }
 }

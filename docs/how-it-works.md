@@ -58,3 +58,9 @@ Keys are PC scancodes in hexadecimal: `1100:1c` presses Enter at frame 1100.
 | `--win`, `--half` | win every match, or go through half-time first |
 | `--poke FRAME:ADDRESS:VALUE` | change the game's memory |
 | `-m FILE` | write all memory at the end |
+
+## On GitHub
+
+Every push checks that nothing from the game is in the repository, and compiles and links the program on Windows and Mac
+(`.github/workflows/ci.yml`). There is no disc there, so `tools/stub.py` stands in for the translated game and nothing is run: play-test
+before you push. A tag `v1.2` makes a release of the source, never a program: that would contain the game.

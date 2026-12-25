@@ -1,0 +1,65 @@
+# No disc and nothing from it is ever here, so the game itself cannot be built or run. This checks what can be checked without it:
+# that nothing from the game is in the repository, and that the program compiles and links on Windows and Mac.
+name: CI
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  SDL: 2.32.10
+jobs:
+  clean:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: python tools/check_clean.py --no-disc
+      - run: python -m compileall -q build.py tools
+  windows:
+    needs: clean
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: SDL2
+        shell: bash
+        run: |
+          curl -fsSL -o sdl.zip "https://github.com/libsdl-org/SDL/releases/download/release-$SDL/SDL2-devel-$SDL-VC.zip"
+          mkdir deps && 7z x -y -odeps sdl.zip > /dev/null
+      - run: python tools/stub.py
+      - run: .\build.bat
+        shell: cmd
+  mac:
+    needs: clean
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: brew install sdl2
+      - run: python3 tools/stub.py
+      - run: cmake -S . -B build/out -DCMAKE_BUILD_TYPE=Release
+      - run: cmake --build build/out -j 3
+  release:
+    # a tag v1.2 makes a release of the source. Never a program: it would contain the game.
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [windows, mac]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - run: gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes --notes "Source only. Build it with your own disc, see the README."
+        env:
+          GH_TOKEN: ${{ github.token }}
