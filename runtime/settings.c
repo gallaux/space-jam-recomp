@@ -6,7 +6,7 @@
 #include "net.h"
 #include "rt.h"
 
-int setting[NSETTING], key_bind[2][NACT], pad_bind[4][NBTN];
+int setting[NSETTING] = {[S_PADS] = 1}, key_bind[2][NACT], pad_bind[4][NBTN];
 static char file[800];
 
 static const char *const filters[] = {"None", "CRT Geom", "CRT Lottes", "CRT Royale", "CRT Guest", "CRT Light", "Scanlines", "Scanlines (strong)",
@@ -36,7 +36,7 @@ const Feature feature[NSETTING] = {
     {P_SOUND, "Music", "Best available: stereo music from the Saturn disc.", best},
     {P_SOUND, "Commentary", "Best available: CD-quality lines from the Saturn disc.", best},
     {P_SOUND, "Volume", "The whole game.", volumes},
-    {P_DISPLAY, "Controllers shown", "The controllers on Select Team. PlayStation and Saturn need those discs.", shown},
+    {P_DISPLAY, "Controllers shown", "The controllers on Select Team. Without their disc, the PC ones.", shown},
     {P_DISPLAY, "Widescreen", "Shows more of the court in matches.", on_off},
     {P_DISPLAY, "Upscaling", "Redraws the small picture with smooth outlines. A filter replaces it.", upscales},
     {P_DISPLAY, "Menu lettering", "The words of the main menu and options. PlayStation needs that disc.", lettering},

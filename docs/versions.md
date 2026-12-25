@@ -25,7 +25,8 @@ The three games share their artwork and recordings. What differs is what each co
 | Sound effects | **DOS** | 16-bit; Saturn's are 8-bit (297 of 320), PlayStation's 4-bit |
 | Crowd | **DOS** | The same in all three |
 | Trophy room and its furniture | **PlayStation** | Its own colours. Shoes, toys and shorts stay the DOS version's, and so do Daffy, the dog and the alien, as in matches |
-| Controllers on Select Team, menu lettering | **your choice** | F1 > Display |
+| Controllers on Select Team | **PlayStation** | Clearest to read. Or DOS, Saturn: F1 > Display |
+| Menu lettering | **DOS** | Or PlayStation: F1 > Display |
 
 ![The same places in the DOS version and here](images/detail.jpg)
 *Left: DOS. Right: here, without upscaling. Top: the oval and the court. Bottom: the PlayStation's player selection.*
@@ -46,6 +47,16 @@ The three games share their artwork and recordings. What differs is what each co
 | Music | 44.1 kHz mono | 44.1 kHz stereo | not compared |
 
 In 136 lines of commentary found on all three discs, the recording is the same. DOS stops at 11 kHz; Saturn goes on to 18 kHz.
+
+## On the discs, and left out
+
+| | Why |
+|---|---|
+| PlayStation: "Nice Try!" | A trophy room result that not even the PlayStation shows |
+| PlayStation: "Shoot The Lights Out!" | A draft of the Shoot Out title card |
+| PlayStation: save and load tournament, controller assignment | Made for memory cards and one kind of pad; the DOS screens and F1 > Controls do more |
+| PlayStation: "End of Game" | Shown nowhere, no such moment in the DOS game |
+| Saturn: gym with a plain floor | An unfinished drawing of the Shoot Out's place, with white edges |
 
 ## Not settled
 
