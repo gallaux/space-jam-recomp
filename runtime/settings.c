@@ -23,6 +23,7 @@ static const char *const best[] = {"Best available", "DOS original", NULL};
 static const char *const on_off[] = {"On", "Off", NULL};
 static const char *const shown[] = {"PC", "PlayStation", "Saturn", NULL};
 static const char *const lettering[] = {"PC", "PlayStation", NULL};
+static const char *const outlines[] = {"Off", "Solid", "Soft", NULL};
 static const char *const shadows[] = {"See-through", "Solid", NULL};
 static const char *const courts[] = {"Off", "Any", "Any, or the usual", "Carrot field", "Night dock", "Moon", "Western town", "Water", "Desert", "City street", NULL};      /* game.c */
 const Feature feature[NSETTING] = {
@@ -41,12 +42,13 @@ const Feature feature[NSETTING] = {
     {P_DISPLAY, "Upscaling", "Redraws the small picture with smooth outlines. A filter replaces it.", upscales},
     {P_DISPLAY, "Menu lettering", "The words of the main menu and options. PlayStation needs that disc.", lettering},
     {P_DISPLAY, "Shadows", "Under the players when you choose them.", shadows},
+    {P_DISPLAY, "Player outlines", "A dark line around the players in matches, as on PlayStation.", outlines},
     {P_CHEATS, "Big Tune Squad", "Giant toons.", NULL}, {P_CHEATS, "Little Tune Squad", "Tiny toons.", NULL}, {P_CHEATS, "Big Monstars", "Giant Monstars.", NULL}, {P_CHEATS, "Little Monstars", "Tiny Monstars.", NULL},
     {P_CHEATS, "Always make the shot", "Every shot goes in.", NULL}, {P_CHEATS, "Always dunk", "Shots become dunks.", NULL}, {P_CHEATS, "Fadeaways", "Shots are taken leaning back.", NULL}, {P_CHEATS, "Super push", "Stronger pushes.", NULL},
     {P_CHEATS, "Super jump", "Higher jumps.", NULL}, {P_CHEATS, "Endless turbo", "Turbo never runs out.", NULL}, {P_CHEATS, "Turbo fly", "Turbo in the air.", NULL}, {P_CHEATS, "Low gravity", "Everything falls more slowly.", NULL},
     {P_CHEATS, "Fast game", "Everything goes faster.", NULL}, {P_CHEATS, "No shot clock", "Take all the time you want.", NULL}, {P_CHEATS, "No inbounds", "No throw-in after a basket.", NULL}, {P_CHEATS, "Hidden courts", "From the next match on. Any: a different one each time.", courts}, {P_CHEATS, "No AI", "The computer players stand still.", NULL},
 };
-static const char *const ini_name[NSETTING] = {"filter", "scaling", "shape", "whole_size", "fullscreen", "vsync", "pictures", "music", "commentary", "volume", "controllers", "widescreen", "upscaler", "lettering", "shadows",
+static const char *const ini_name[NSETTING] = {"filter", "scaling", "shape", "whole_size", "fullscreen", "vsync", "pictures", "music", "commentary", "volume", "controllers", "widescreen", "upscaler", "lettering", "shadows", "outlines",
     "big_toons", "little_toons", "big_monstars", "little_monstars", "alwaysmakeshot", "alwaysdunk", "fadeaways", "superpush", "superjump", "endlessturbo", "turbofly", "lowgrav", "fastgame", "noshotclock", "noinbounds", "courts", "noai"};
 static int choices(int s) { int n = 0; if (!feature[s].choices) return 2; while (feature[s].choices[n]) n++; return n; }
 

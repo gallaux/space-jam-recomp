@@ -8,7 +8,7 @@ The three games share their artwork and recordings. What differs is what each co
 | | Used | Why |
 |---|---|---|
 | Rules, controls, timing | **DOS** | It is the program that runs. Nothing below changes how it plays |
-| Players in matches | **DOS** | The same drawings and nearly the same colours on all three, but the consoles' were packed with loss: stray dots, and blue specks on the green Monstar. PlayStation adds a black outline that fills the blur of fast moves |
+| Players in matches | **DOS** | The same drawings and nearly the same colours on all three, but the consoles' were packed with loss: stray dots, and blue specks on the green Monstar. PlayStation adds a black outline: F1 > Display > Player outlines draws one around the DOS players |
 | Courts, also the 7 hidden ones | **PlayStation**; **Saturn** for the main arena and the moon | 256 colours of their own; on DOS they share 256 with everything else. Some PlayStation backgrounds end in black lines above the floor: they are filled |
 | Mark under your player, shot clock | **PlayStation**'s way | An oval, filled when you have the ball, instead of a flat diamond; the clock's flag is see-through |
 | Locker room | **PlayStation** | Larger picture, its own colours |

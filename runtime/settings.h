@@ -2,7 +2,7 @@
 #pragma once
 #include <SDL.h>
 #include <stdint.h>
-enum { S_FILTER, S_SCALING, S_SHAPE, S_WHOLE, S_FULLSCREEN, S_VSYNC, S_PICTURES, S_MUSIC, S_SPEECH, S_VOLUME, S_PADS, S_WIDE, S_UPSCALE, S_LETTERS, S_SHADOWS, S_CHEAT, NSETTING = S_CHEAT + 17 };
+enum { S_FILTER, S_SCALING, S_SHAPE, S_WHOLE, S_FULLSCREEN, S_VSYNC, S_PICTURES, S_MUSIC, S_SPEECH, S_VOLUME, S_PADS, S_WIDE, S_UPSCALE, S_LETTERS, S_SHADOWS, S_OUTLINES, S_CHEAT, NSETTING = S_CHEAT + 17 };
 extern int setting[NSETTING];
 enum { ACT_UP, ACT_RIGHT, ACT_DOWN, ACT_LEFT, ACT_PASS, ACT_SHOOT, ACT_TURBO, ACT_SWITCH, NACT };      /* the game's own order */
 extern int key_bind[2][NACT];                           /* SDL scancode, or 0 = as in the game's Controller Config */

@@ -21,7 +21,30 @@ static int own_colours, ww = WIDE_W, left_now;      /* own_colours: 0 = draw exa
 static int small_one(int scale, int x) { return own_colours && scale == 80 ? left_now + (x < 160 ? 0 : ww - 320) : 0; }
 /* everything drawn takes its x in EDX and y in EBX, the marks under and beside players their x in EAX */
 #define MOVED(f) void f(void) { if (drawing) R(2) -= (uint32_t)dx; f##_orig(); }
-#define PICTURE(f, scaled) void f(void) { if (drawing) R(2) += (uint32_t)(small_one(scaled ? (int)RD32(G(0xb5830u)) : 256, (int32_t)R(2)) - dx); f##_orig(); }
+/* A dark line around the players, as on the PlayStation; the DOS version's drawings have it in places only. Each is drawn over two different
+ * backgrounds: what is the same on both is the player. */
+int outlines_on; static uint8_t darkest;            /* 1 = black, 2 = what is behind shows through */
+static uint8_t soft[64000], soft_on[64000];         /* the picture being drawn: where such a see-through line is, and on what */
+#define SOFT 140                                    /* of 256 */
+static int a_player(void) {
+    static const uint32_t calls[] = {0x253e8, 0x2541f, 0x254aa, 0x254da, 0x258e0, 0x25914, 0x259bb, 0x259ec}; uint32_t from = RD32(R(4)) - G(0); int i;
+    for (i = 0; i < 8; i++) if (from == calls[i]) return 1;
+    return 0;
+}
+static void outlined(void (*draw)(void)) {
+    static uint8_t under_[64000], once[64000]; uint8_t *to = M + (RD32(G(0x138704u)) & MEM_MASK); Cpu was = cpu; int x, y, at;
+    memcpy(under_, to, 64000); memset(to, 0, 64000); draw(); memcpy(once, to, 64000); cpu = was; memset(to, 255, 64000); draw();
+#define ITS(at) (once[at] == to[at])
+    for (y = 0; y < 200; y++) for (x = 0, at = y * 320; x < 320; x++, at++) {
+        if (ITS(at)) { under_[at] = once[at]; soft_on[at] = 0; }
+        else if ((x > 0 && ITS(at - 1)) || (x < 319 && ITS(at + 1)) || (y > 0 && ITS(at - 320)) || (y < 199 && ITS(at + 320))) { if (outlines_on == 2) { soft[at] = under_[at]; soft_on[at] = 1; } else under_[at] = darkest; }
+    }
+#undef ITS
+    memcpy(to, under_, 64000);
+}
+#define PICTURE(f, scaled) void f(void) { \
+    int s = scaled ? (int)RD32(G(0xb5830u)) : 256; if (drawing) R(2) += (uint32_t)(small_one(s, (int32_t)R(2)) - dx); \
+    if (drawing && own_colours && outlines_on && s > 80 && a_player()) outlined(f##_orig); else f##_orig(); }
 MOVED(F_0002718c) MOVED(F_00026be8) MOVED(F_00026d38)
 PICTURE(F_00027fd0, 0) PICTURE(F_00028398, 0) PICTURE(F_000280dc, 0) PICTURE(F_00028230, 0)
 PICTURE(F_0002761c, 1) PICTURE(F_00027870, 1) PICTURE(F_00027ad0, 1) PICTURE(F_00027d34, 1)
@@ -35,7 +58,7 @@ static uint32_t mark(uint32_t colour) {
 }
 /* What one sees through, as on the PlayStation: the shot clock's flag, and the mark under the player who has the ball. The game's
  * picture has 256 colours, so these pixels are put aside while it draws, and mixed in at the end. */
-static uint8_t glass[200 * WIDE_W], glass_set[200 * WIDE_W];     /* a colour over the wide picture's pixel, and whether there is one */
+static uint8_t glass[200 * WIDE_W], glass_set[200 * WIDE_W];     /* a colour over the wide picture's pixel, and how much of it, of 256 */
 static uint8_t under[64000], filled[64000], fill[64000];          /* the picture being drawn: what is below a mark's inside, and its colour */
 static uint8_t flag[64000], flag_set[64000]; static int flags;    /* the game's own picture: the flag */
 /* The DOS game marks a person's player with a diamond. The PlayStation has an oval of 36 x 21, empty, or full for the one with the ball. */
@@ -98,7 +121,7 @@ static void put_back(void) { uint32_t p; EACH_WRITTEN(p) { memcpy(M + p * 4096u,
 static uint8_t made[200 * WIDE_W], shown[64000]; static int have;        /* the wide picture, and the plain one it goes with */
 static int only_court;                              /* 1 = nothing but the place itself */
 static void part(int moved) {                       /* the court from `moved` pixels right of the screen's left edge */
-    memset(filled, 0, sizeof filled); dx = moved; memset(M + (RD32(G(0x138704u)) & MEM_MASK), 0, 64000); touch(RD32(G(0x138704u)), 64000);
+    memset(filled, 0, sizeof filled); memset(soft_on, 0, sizeof soft_on); dx = moved; memset(M + (RD32(G(0x138704u)) & MEM_MASK), 0, 64000); touch(RD32(G(0x138704u)), 64000);
     if (!RD32(G(0x138738u))) { uint32_t s = RD32(G(0x138ec8u)); R(0) = s; R(2) = (uint32_t)-CAMX; R(3) = (uint32_t)(CAMY - (int)RD16(s + 2)); FN(F_0002718c, 0x1784e); }
     floor_moved();
     if (only_court) return;
@@ -108,7 +131,8 @@ static void part(int moved) {                       /* the court from `moved` pi
 static void half_of(uint8_t *to, int x0, int x1, int moved, const uint8_t *b) {      /* the wide picture's columns x0 to x1, out of the part that begins at `moved` */
     int x, y; part(moved);
     for (y = 0; y < 200; y++) for (x = x0; x < x1; x++) { int at = y * 320 + x - x0 + (x0 ? x0 - (ww - 320) : 0), o = y * ww + x;
-        to[o] = b[at]; if (to == made && filled[at] && b[at] == fill[at]) { to[o] = under[at]; glass[o] = fill[at]; glass_set[o] = 1; } }
+        to[o] = b[at]; if (to == made && filled[at] && b[at] == fill[at]) { to[o] = under[at]; glass[o] = fill[at]; glass_set[o] = 128; }
+        if (to == made && soft_on[at] && b[at] == soft[at]) { glass[o] = darkest; glass_set[o] = SOFT; } }
 }
 static void whole(uint8_t *to, int left, const uint8_t *b) {
     if (to == made) memset(glass_set, 0, sizeof glass_set);
@@ -122,7 +146,7 @@ static uint32_t court[200 * WIDE_W]; static uint8_t bare[200 * WIDE_W]; static i
 static uint8_t seen[768], settled_pal[768]; static int still, settled;                 /* the palette when it last stood still: not in a fade */
 static void watch_palette(void) {
     if (memcmp(seen, vga_dac, 768)) { memcpy(seen, vga_dac, 768); still = 0; return; }
-    if (++still >= 8) { memcpy(settled_pal, seen, 768); settled = 1; }
+    if (++still >= 8) { int i, sum, low = 999; memcpy(settled_pal, seen, 768); settled = 1; for (i = 1; i < 255; i++) if ((sum = seen[i * 3] + seen[i * 3 + 1] + seen[i * 3 + 2]) < low) { low = sum; darkest = (uint8_t)i; } }
 }
 static const uint8_t *full_palette(void) { return settled ? settled_pal : NULL; }
 static const Court *known_court(int floor, uint32_t at) {      /* the game loads one for a match and keeps it */
@@ -160,11 +184,11 @@ static void widen(void) {
     drawing = rt_no_time = 0; put_back(); cpu = was; changed = snap_regions_back(regions);
     /* over the court: the players' faces go to the two corners, the rest stays in the middle */
     {
-      for (y = 0; y < 200; y++) for (x = 0; x < 320; x++) if (over[y * 320 + x]) { int at = y * ww + x + (y < 174 ? (ww - 320) / 2 : x < 160 ? 0 : ww - 320); if (flags && flag_set[y * 320 + x] && flag[y * 320 + x] == shown[y * 320 + x]) { glass[at] = shown[y * 320 + x]; glass_set[at] = 1; continue; } glass_set[at] = 0; made[at] = shown[y * 320 + x]; court[at] = 0; }
+      for (y = 0; y < 200; y++) for (x = 0; x < 320; x++) if (over[y * 320 + x]) { int at = y * ww + x + (y < 174 ? (ww - 320) / 2 : x < 160 ? 0 : ww - 320); if (flags && flag_set[y * 320 + x] && flag[y * 320 + x] == shown[y * 320 + x]) { glass[at] = shown[y * 320 + x]; glass_set[at] = 128; continue; } glass_set[at] = 0; made[at] = shown[y * 320 + x]; court[at] = 0; }
       if (rt_cfg.verbose) fprintf(stderr, "[wide] camera %d,%d from %d (%d to %d), %d pixels over the court; regions changed %x\n", CAMX, CAMY, left, lo, hi, n, (unsigned)changed);
       have = n < 32000; if (flags) memset(flag_set, 0, sizeof flag_set); flags = 0; }
 }
-void F_00028698(void) { if ((wide_on || enhance_use[0]) && RD32(R(4)) == G(0x178e3u)) widen(); else if (RD32(R(4)) == G(0x178e3u)) have = 0; F_00028698_orig(); }
+void F_00028698(void) { if ((wide_on || enhance_use[0] || outlines_on) && RD32(R(4)) == G(0x178e3u)) widen(); else if (RD32(R(4)) == G(0x178e3u)) have = 0; F_00028698_orig(); }
 
 int wide_picture(uint32_t *out) {
     static uint8_t p[200 * WIDE_W], covered[200 * WIDE_W]; const uint8_t *full = full_palette(); uint32_t pal[256]; const uint8_t *v = M + VGA_BASE; int i, x, y, same = 0;
@@ -182,6 +206,6 @@ int wide_picture(uint32_t *out) {
             else out[i] = 0xff000000u | (v >> 16 & 255) * (uint32_t)k[0] >> 8 << 16 | ((v >> 8 & 255) * (uint32_t)k[1] >> 8) << 8 | (v & 255) * (uint32_t)k[2] >> 8; }
     } else
     for (i = 0; i < 200 * ww; i++) out[i] = pal[p[i]];
-    for (i = 0; i < 200 * ww; i++) if (glass_set[i] && !covered[i]) out[i] = 0xff000000u | ((out[i] & 0xfefefeu) >> 1) + ((pal[glass[i]] & 0xfefefeu) >> 1);
+    for (i = 0; i < 200 * ww; i++) if (glass_set[i] && !covered[i]) { uint32_t a = out[i], b = pal[glass[i]], n = glass_set[i], m = 256 - n; out[i] = 0xff000000u | (((a & 0xff00ffu) * m + (b & 0xff00ffu) * n) >> 8 & 0xff00ffu) | (((a & 0xff00u) * m + (b & 0xff00u) * n) >> 8 & 0xff00u); }
     return ww;
 }

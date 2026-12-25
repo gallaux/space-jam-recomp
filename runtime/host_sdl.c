@@ -272,6 +272,7 @@ void host_apply(int s) {
     else if (s == S_PADS) enhance_pads = setting[s];
     else if (s == S_LETTERS) letters_on = setting[s];
     else if (s == S_SHADOWS) shadows_solid = setting[s];
+    else if (s == S_OUTLINES) outlines_on = setting[s];
     else if (s == S_WIDE) wide_on = !setting[s];
     else if (s == S_CHEAT + CHEAT_COURTS) cheats = (cheats & ~(1u << CHEAT_COURTS | 15u << 17)) | (setting[s] ? 1u << CHEAT_COURTS | (uint32_t)setting[s] << 17 : 0);
     else if (s >= S_CHEAT) cheats = (cheats & ~(1u << (s - S_CHEAT))) | (uint32_t)(setting[s] != 0) << (s - S_CHEAT);

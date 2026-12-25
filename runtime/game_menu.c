@@ -224,7 +224,7 @@ static void fill(void) {
         }
         add(R_USUAL, 0, "Back to the usual ones", "Forget what was changed on this page.");
     } else if (page_now == P_MINI) for (i = 0; i < 6; i++) add(R_MINI, i, minigame_name[i], mini_text[i]);
-    else if (page_now == P_DISPLAY) { static const uint8_t order[] = {S_FULLSCREEN, S_WIDE, S_UPSCALE, S_FILTER, S_PICTURES, S_SHADOWS, S_LETTERS, S_PADS, S_SHAPE, S_SCALING, S_WHOLE, S_VSYNC};
+    else if (page_now == P_DISPLAY) { static const uint8_t order[] = {S_FULLSCREEN, S_WIDE, S_UPSCALE, S_FILTER, S_PICTURES, S_SHADOWS, S_OUTLINES, S_LETTERS, S_PADS, S_SHAPE, S_SCALING, S_WHOLE, S_VSYNC};
         for (i = 0; i < (int)sizeof order; i++) { const Feature *f = &feature[order[i]]; snprintf(add(R_SET, order[i], f->title, f->text)->value, 50, "%s", f->choices ? f->choices[setting[order[i]]] : setting[order[i]] ? "On" : "Off"); } }
     else for (i = 0; i < NSETTING; i++) if (feature[i].page == page_now) snprintf(add(R_SET, i, feature[i].title, feature[i].text)->value, 50, "%s", feature[i].choices ? feature[i].choices[setting[i]] : setting[i] ? "On" : "Off");
     if (at[page_now] >= rows) at[page_now] = rows - 1;
