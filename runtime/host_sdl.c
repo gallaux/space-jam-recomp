@@ -264,7 +264,7 @@ void host_apply(int s) {
     if ((s == S_FILTER || s == S_UPSCALE) && gl) {
         char p[900]; const char *f = settings_shader(), *why;
         snprintf(p, sizeof p, "%sshaders/%s", base, f ? f : ""); shaded = f != NULL;
-        if ((why = video_filter(f ? p : NULL))) { menu_note(why); video_filter(NULL); shaded = 0; if (setting[S_FILTER]) setting[S_FILTER] = 0; else setting[S_UPSCALE] = 2; }
+        if ((why = video_filter(f ? p : NULL))) { menu_note(why); video_filter(NULL); shaded = 0; if (setting[S_FILTER]) setting[S_FILTER] = 0; else setting[S_UPSCALE] = 0; }
     } else if (s == S_FULLSCREEN) { SDL_SetWindowFullscreen(win, setting[s] ? SDL_WINDOW_FULLSCREEN_DESKTOP : 0); SDL_ShowCursor(!setting[s]); }
     else if (s == S_VSYNC && gl) video_vsync(setting[s]);
     else if (s >= S_PICTURES && s <= S_SPEECH) enhance_use[s - S_PICTURES] = !setting[s];
@@ -631,7 +631,7 @@ int main(int argc, char **argv) {
     }
     set_icon(data);
     { static char dir[720]; snprintf(dir, sizeof dir, "%s/..", data); if (!no_saturn) enhance_init(dir, data); }
-    for (i = 0; i < NSETTING; i++) if (setting[i] || i == S_VSYNC || i == S_WIDE || i == S_UPSCALE) host_apply(i);
+    for (i = 0; i < NSETTING; i++) if (setting[i] || i == S_VSYNC || i == S_WIDE) host_apply(i);
     for (i = 0; stop_at && i < nvpad; i++) { int v = SDL_JoystickAttachVirtual(SDL_JOYSTICK_TYPE_GAMECONTROLLER, SDL_CONTROLLER_AXIS_MAX, SDL_CONTROLLER_BUTTON_MAX, 0); if (v >= 0) vjoy[i] = SDL_JoystickOpen(v); }
     want.freq = SOUND_RATE; want.format = AUDIO_S16SYS; want.channels = 2; want.samples = 512;
     if (!muted && (dev = SDL_OpenAudioDevice(NULL, 0, &want, NULL, 0))) {

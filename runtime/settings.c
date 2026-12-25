@@ -11,8 +11,8 @@ static char file[800];
 
 static const char *const filters[] = {"None", "CRT Geom", "CRT Lottes", "CRT Royale", "CRT Guest", "CRT Light", "Scanlines", "Scanlines (strong)",
                                       "Scanlines (OSSC)", "Scanlines (dark)", NULL};
-static const char *const upscales[] = {"xBRZ", "ScaleFX", "Off", NULL};
-static const char *const upscale_presets[] = {"edge-smoothing/xbrz/xbrz-freescale-multipass.slangp", "edge-smoothing/scalefx/scalefx.slangp", NULL};
+static const char *const upscales[] = {"Off", "xBRZ", "ScaleFX", NULL};
+static const char *const upscale_presets[] = {NULL, "edge-smoothing/xbrz/xbrz-freescale-multipass.slangp", "edge-smoothing/scalefx/scalefx.slangp"};
 static const char *const presets[] = {NULL, "crt/crt-geom-mini.slangp", "crt/crt-lottes.slangp", "crt/crt-royale.slangp", "crt/crt-guest-advanced-fast.slangp",
     "crt/zfast-crt.slangp", "scanlines/scanline-fract.slangp", "pixel-art-scaling/sharp-bilinear-scanlines.slangp", "scanlines/ossc.slangp",
     "scanlines/integer-scaling-scanlines.slangp"};
@@ -44,7 +44,7 @@ const Feature feature[NSETTING] = {
     {P_CHEATS, "Super jump", "Higher jumps.", NULL}, {P_CHEATS, "Endless turbo", "Turbo never runs out.", NULL}, {P_CHEATS, "Turbo fly", "Turbo in the air.", NULL}, {P_CHEATS, "Low gravity", "Everything falls more slowly.", NULL},
     {P_CHEATS, "Fast game", "Everything goes faster.", NULL}, {P_CHEATS, "No shot clock", "Take all the time you want.", NULL}, {P_CHEATS, "No inbounds", "No throw-in after a basket.", NULL}, {P_CHEATS, "Hidden courts", "From the next match on. Any: a different one each time.", courts}, {P_CHEATS, "No AI", "The computer players stand still.", NULL},
 };
-static const char *const ini_name[NSETTING] = {"filter", "scaling", "shape", "whole_size", "fullscreen", "vsync", "pictures", "music", "commentary", "volume", "controllers", "widescreen", "upscaling", "lettering",
+static const char *const ini_name[NSETTING] = {"filter", "scaling", "shape", "whole_size", "fullscreen", "vsync", "pictures", "music", "commentary", "volume", "controllers", "widescreen", "upscaler", "lettering",
     "big_toons", "little_toons", "big_monstars", "little_monstars", "alwaysmakeshot", "alwaysdunk", "fadeaways", "superpush", "superjump", "endlessturbo", "turbofly", "lowgrav", "fastgame", "noshotclock", "noinbounds", "courts", "noai"};
 static int choices(int s) { int n = 0; if (!feature[s].choices) return 2; while (feature[s].choices[n]) n++; return n; }
 

@@ -13,7 +13,7 @@ The Mac code compiles but has never been run on a Mac.
 - **1 to 4 players**, any split of teams, on one computer, a home network or the internet. Online play uses rollback, so a slow
   connection does not make your player slow.
 - **Widescreen** matches that really show more of the court.
-- **Smooth upscaling** (xBRZ, ScaleFX), or the look of an old TV (RetroArch's CRT filters).
+- Optional smooth upscaling (xBRZ, ScaleFX), or the look of an old TV (RetroArch's CRT filters).
 - **The best of three discs.** Only the DOS one is needed; the others are used automatically if you have them. [What comes from where, and why](docs/versions.md)
 - **Settings in the game's own style** (F1): keys and controller buttons, display, sound.
 - **Mini-games** whenever you like, also online.
