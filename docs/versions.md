@@ -8,22 +8,27 @@ The three games share their artwork and recordings. What differs is what each co
 | | Used | Why |
 |---|---|---|
 | Rules, controls, timing | **DOS** | It is the program that runs. Nothing below changes how it plays |
-| Players in matches | **PlayStation** | Full black outlines; 16 to 32 colours of their own each. Same drawings as Saturn, whose outlines are weaker |
-| Courts, also the 7 hidden ones | **PlayStation** (Saturn if that disc is missing) | 256 colours of their own; on DOS they share 256 with everything else |
+| Players in matches | **DOS** | The same drawings and nearly the same colours on all three, but the consoles' were packed with loss: stray dots, and blue specks on the green Monstar. PlayStation adds a black outline that fills the blur of fast moves |
+| Courts, also the 7 hidden ones | **PlayStation**; **Saturn** for the main arena and the moon | 256 colours of their own; on DOS they share 256 with everything else. Some PlayStation backgrounds end in black lines above the floor: they are filled |
+| Mark under your player, shot clock | **PlayStation**'s way | An oval, filled when you have the ball, instead of a flat diamond; the clock's flag is see-through |
 | Locker room | **PlayStation** | Larger picture, its own colours |
 | Introduction videos | **PlayStation** | 320 x 240 in full colour, against 320 x 200 in 256 |
 | Mini-game title cards | **PlayStation** (or Saturn) | 15-bit colour |
-| Player selection, portraits, buttons, Hall of Hijinx targets | **Saturn** | Whole outlines and more colours, see below |
+| Players on the player selection | **DOS**, with **Saturn**'s shadows | The DOS figures have no shadow there and seem to float. The consoles have it in the picture, so it is cut out of theirs (12 poses from PlayStation). Without those discs the figure itself is laid flat. See-through (as dark as in matches) or solid: F1 > Display > Shadows |
+| Player selection, main menu, final screen | **PlayStation** | 15-bit colour |
+| Options and F1 menu background, portraits, buttons, Hall of Hijinx targets, basketball star of the locker room | **Saturn** | Whole outlines and more colours, see below |
+| Loading screen before a match | **PlayStation** | DOS shows black for three seconds. The bar follows the time, not the disc |
+| Mice in the menus | **DOS** | Chosen by eye |
 | Shoot Out, most full screens | **Saturn** (or PlayStation) | 15-bit colour, 240 lines |
 | Music | **Saturn** | Stereo CD audio; mono on DOS |
 | Commentary | **Saturn** | Uncompressed CD audio; 22 kHz on DOS, 4-bit on PlayStation. DOS fills the few lines Saturn lacks |
 | Sound effects | **DOS** | 16-bit; Saturn's are 8-bit (297 of 320), PlayStation's 4-bit |
 | Crowd | **DOS** | The same in all three |
-| Trophy room | **DOS** | On the consoles the furniture is separate; the room alone looked broken |
+| Trophy room and its furniture | **PlayStation** | Its own colours. Shoes, toys and shorts stay the DOS version's, and so do Daffy, the dog and the alien, as in matches |
 | Controllers on Select Team, menu lettering | **your choice** | F1 > Display |
 
 ![The same places in the DOS version and here](images/detail.jpg)
-*Left: DOS. Right: here, without upscaling. Top: a PlayStation player. Bottom: the Saturn's player selection.*
+*Left: DOS. Right: here, without upscaling. Top: the oval and the court. Bottom: the PlayStation's player selection.*
 
 ## The figures
 
@@ -35,7 +40,7 @@ The three games share their artwork and recordings. What differs is what each co
 | Hall of Hijinx | 38 | 73 | not found |
 | Rest of the menus | 16 | 24 | - |
 | Pixels in those, against DOS (outlines, shadows) | 1 | up to 1.2 | - |
-| Pictures of players | - | - | 10154 in 30 sets, 5814 used |
+| Pictures of players | - | - | 10154 in 30 sets |
 | Introduction videos | 15 a second, 256 colours | not compared | 15 a second, full colour |
 | Commentary | 22 kHz, 16-bit | 44.1 kHz, 16-bit | 37.8 kHz, 4-bit |
 | Music | 44.1 kHz mono | 44.1 kHz stereo | not compared |

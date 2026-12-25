@@ -115,9 +115,6 @@ def small_pictures():
         while (o := b.find(b"SPAL", o)) >= 0:
             n = struct.unpack_from(">H", b, o + 4)[0]; o += 4
             if 0 < n <= 256 and o + 4 + 2 * n <= len(b): sizes.append(n); c = (0,) + struct.unpack_from(f">{min(n, 255)}H", b, o + 4); pals.append(b"".join(bytes(((x & 31) * 255 // 31, (x >> 5 & 31) * 255 // 31, (x >> 10 & 31) * 255 // 31)) for x in c + (0,) * (256 - len(c))))
-        if name == "KD":                                        # this version's Bupkus is pink; purple, as in the others and in the film
-            def purple(r, g, b): return (min(255, b * 113 // 100), g, r) if r > b > g + 8 else (r, g, b)
-            pals = [b"".join(bytes(purple(*p[i:i + 3])) for i in range(0, 768, 3)) for p in pals]
         o = 0
         while (o := b.find(b"SIMG", o)) >= 0: pics.append(unpacked(b, o, books)); o += 4
         most = max(sizes, default=0); pics = [(w, h, bytes(c if c <= most else 0 for c in p)) for w, h, p in pics]      # colours the palette does not have: the DOS pixel stays

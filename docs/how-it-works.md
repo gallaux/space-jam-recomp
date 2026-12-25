@@ -16,7 +16,7 @@
 | `overrides.c`, `overrides_sj.txt` | game functions replaced by hand |
 | `input.c`, `sound.c` | controls, sound |
 | `snap.c`, `net.cpp`, `online_ui.c` | rewinding, online play, its screens |
-| `wide.c`, `chars.c`, `courts.c` | matches: widescreen, players, courts |
+| `wide.c`, `courts.c` | matches: widescreen, courts |
 | `enhance.c`, `sprites.c` | menus and mini-games: pictures, music, commentary, PlayStation lettering (`letters.inc`: which word is where) |
 | `minigames.c` | starting a mini-game from the main menu, alone or online |
 | `host_sdl.c`, `video.c` | window, filters |

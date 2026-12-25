@@ -101,7 +101,7 @@ A picture has width - 1 at 4, height - 1 at 6, the number of 4 x 4 blocks at 12,
 
 Pixels of a block, low first: 4 bits = 8 bytes, two pixels each. 5 bits = 20 bytes for two blocks: 4 bytes with the top bits of both, then 8 bytes
 each with the low 4 bits. 6 bits = 12 bytes: 4 with the top 2 bits, 8 with the low 4. The low halves come as two 32-bit words for rows 0-1 and
-2-3; a row is every other half byte. (`block` in `chars.c`)
+2-3; a row is every other half byte. The program only uses this for the furniture of the trophy room.
 
 **Small pictures: `.HUF`.** The first byte says which of two kinds.
 
@@ -115,7 +115,10 @@ per block, then for each 1 a 16-bit offset (x 2, from the base), or `ffff` and 3
 A block is read 4 bits at a time, high half first: `table[state + n]` (32 bits) gives the next state (low half) and a run (high half). A run is its
 length, then differences, last one first; each is added to the value so far, `& mask`, and gives a pixel. 64 pixels make the block.
 
-(`tools/psx.py` reads the first kind. The second was only needed to compare.)
+The extension does not tell which it is: in `JUDD/TROPHY/TROPHY.MET`, the trophy room's furniture, `.LOS` files are of all three kinds. The couch, the table and the
+armchairs are in `TROPHYBG.MET`, each as a whole screen in tiles. (`tools/psx.py`)
+
+**Marks in a match: `TOM/GAME.BIN`** `CIRCLES` (arrow, oval, full oval, square; 8 palettes), `GUN` (shot clock). Colours with bit 15 set are see-through.
 
 **Fonts: `MATT/FONT/NAME.BIN` + `.TIM`.** The TIM has 16-bit colours. The BIN has 10 bytes a letter: letter, width, height, x, y (16 bits each).
 `FFONTH` = chosen, `FFONT` = not. (`tools/psx.py`)

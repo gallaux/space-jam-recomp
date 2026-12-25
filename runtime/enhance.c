@@ -5,14 +5,13 @@
 #include "cpu.h"
 #include "rt.h"
 #include "enhance.h"
-#include "chars.h"
 #include "courts.h"
 #include "sprites.h"
 #include "input.h"
 #include "str.h"
 
 const char *enhance_what = "";
-static int on;
+static int on, ready;                               /* some console disc is there; started at all */
 int enhance_use[3] = {1, 1, 1};
 static char sdir[600], pdir[600];                       /* Saturn and PlayStation content */
 
@@ -28,9 +27,9 @@ typedef struct {
 } Screen;
 static Screen scr[] = {
     {"GMTOURN1", "s:DY", "p:STAND", -1}, {"HALL", "s:EJ", NULL, -1}, {"LOADSAVE", "s:ED", NULL, -1}, {"MLOSE2", "p:STARLOSS", "s:DS", -1},
-    {"MNUBG129", "s:DF", "p:PLCONT", -1}, {"MWIN2", "s:DT", "p:STARWIN", -1}, {"PLYRBK1", "s:JR", NULL, 40}, {"PSELECT", "s:JR", NULL, -1},
+    {"MNUBG129", "p:PLCONT", "s:DF", -1}, {"MWIN2", "s:DT", "p:STARWIN", -1}, {"PLYRBK1", "p:SELECTBG", "s:JR", 40}, {"PSELECT", "p:SELECTBG", "s:JR", -1},
     {"RSTBLU3", "s:GQ", "p:LCK1STAT", -1}, {"RSTPRP3", "s:GR", "p:LCK2STAT", -1}, {"TR_RSLT", "s:MZ", "p:TRP1STAT", -1}, {"TSN3", "s:DL", "p:TSN", -1},
-    {"TLOSE2", "p:TOONLOSS", NULL, -1}, {"TWIN2", "p:TOONWIN", "s:DV", -1}, {"VICTORY", "s:DX", "p:FINAL", -1}, {"WELCOM1", "s:EB", "p:WELCOME", -1},
+    {"TLOSE2", "p:TOONLOSS", "s:DU", -1}, {"TWIN2", "p:TOONWIN", "s:DV", -1}, {"VICTORY", "p:FINAL", "s:DX", -1}, {"TWIN3", "p:GAMESTND", "s:EC", -1}, {"OPTBKG", "s:DG", NULL, -1}, {"WELCOM1", "s:EB", "p:WELCOME", -1},
 };
 #define NSCR (int)(sizeof scr / sizeof *scr)
 
@@ -101,6 +100,10 @@ static int load_screen(Screen *s, const char *data_dir) {
     fprintf(stderr, "[better] %s: %d%% of the screen\n", s->bmp, good / 640);
     return 1;
 }
+int enhance_pixel(const char *bmp, int x, int y, uint32_t *rgb) {
+    int i; if (on && enhance_use[0]) for (i = 0; i < NSCR; i++) if (!strcmp(scr[i].bmp, bmp)) { if (!scr[i].px || !scr[i].ok[y * 320 + x]) return 0; *rgb = scr[i].px[y * 6 / 5 * 320 + x]; return 1; }
+    return 0;
+}
 static int load_card(Card *c) {
     uint32_t *w; int i, x, y;
     c->px = load_sat(c->text); w = load_sat(c->who);
@@ -154,11 +157,12 @@ static int video(uint32_t *out) {
 static int room_picture(uint32_t *out, const uint8_t *v);
 static int picture(uint32_t *out, const uint8_t *v) {
     static int last = -1, last_card = -1;
-    int i, j, best = -1, bestn = 0, x, y, k[3];
+    int i, j, best = -1, bestn = 0, second = 0, x, y, k[3];
     enhance_what = "";
     if (!on || !enhance_use[0] || vga_mode != 0x13) return 0;
     read_pal();
     if (movie_playing >= 0) return video(out);
+    if (loading_picture(out) || trophy_picture(out)) return 1;
     for (i = 0; i < NSCR; i++) {
         Screen *s = &scr[i]; int n = 0;
         if (!s->px) continue;
@@ -188,9 +192,9 @@ static int picture(uint32_t *out, const uint8_t *v) {
         if (!c->px) continue;
         for (j = 0; j < c->npt; j++) n += far_apart(now_pal[v[c->pt[j]]], c->px[(c->pt[j] / 320 * 6 / 5) * 320 + c->pt[j] % 320]) < 60;
         n = n * 1000 / c->npt;
-        if (n > bestn) { bestn = n; best = i; }
+        if (n > bestn) { second = bestn; bestn = n; best = i; } else if (n > second) second = n;
     }
-    if (best >= 0 && bestn >= (best == last_card ? 780 : 830)) {
+    if (best >= 0 && bestn >= (best == last_card ? 640 : 690) && second < 350) {
         Card *c = &card[best]; last_card = best; enhance_what = "card";
         for (y = 0; y < ENH_H; y++) { const uint8_t *vi = v + y / 6 * 320; const uint32_t *p = c->px + y / 5 * 320; uint32_t *o = out + y * 320;
             for (x = 0; x < 320; x++) o[x] = p[x] >> 24 ? p[x] : now_pal[vi[x]]; }
@@ -198,6 +202,65 @@ static int picture(uint32_t *out, const uint8_t *v) {
     }
     last_card = -1;
     return room_picture(out, v);
+}
+
+/* ------------------------------------------------------------------ loading
+ * Before a match the DOS game is black for some three seconds, from when it opens its players. The PlayStation shows a picture
+ * meanwhile (tools/psx.py), where the ray gun's tube fills with time from below: 6 x 95 pixels, colour 0, 150, 150. */
+#define LOAD_TIME 3000000                           /* microseconds */
+static uint32_t *loading_px; static uint64_t loading_from; static int loading_shown;
+static int trophy_on, bare_found, missed;
+static int ends(const char *name, const char *f) { size_t n = strlen(name), k = strlen(f), i; if (n < k) return 0; for (i = 0; i < k; i++) if ((name[n - k + i] | 32) != (f[i] | 32)) return 0; return 1; }
+void loading_file(const char *name) {
+    if (ends(name, "main.csf")) { loading_from = clock_now(); loading_shown = 0; }
+    if (ends(name, "trophyrm.smk")) { trophy_on = 1; missed = 0; } else if (ends(name, ".csf")) trophy_on = 0;
+}
+static int loading_picture(uint32_t *out) {
+    const uint8_t *v = M + VGA_BASE; int i, x, y, lit = 0, up; int64_t t = (int64_t)(clock_now() - loading_from);
+    if (!loading_from || !loading_px) return 0;
+    for (i = 0; i < 64000; i += 7) lit += (now_pal[v[i]] & 0xf8f8f8) != 0;
+    if (t < 0 || t > 3 * LOAD_TIME || (lit > 40 && loading_shown)) { loading_from = 0; return 0; }
+    if (lit > 40) return 0;                         /* the screen before is still there */
+    if (rt_cfg.verbose && !loading_shown) fprintf(stderr, "[better] loading screen after %d ms\n", (int)(t / 1000));
+    loading_shown = 1; enhance_what = "loading"; up = t >= LOAD_TIME ? 95 : (int)(t * 95 / LOAD_TIME);
+    for (y = 0; y < ENH_H; y++) { int l = y / 5; memcpy(out + y * 320, loading_px + l * 320, 320 * 4); if (l >= 168 - up && l < 168) for (x = 263; x < 269; x++) out[y * 320 + x] = 0xff009696u; }
+    return 1;
+}
+
+int enhance_loading(uint32_t *out) { if (!on || !enhance_use[0] || vga_mode != 0x13 || !loading_from || movie_playing >= 0) return 0; read_pal(); return loading_picture(out); }
+
+/* ------------------------------------------------------------------ Daffy's trophy room
+ * The DOS game keeps the bare room (trophyrm.smk, 320 x 240 unpacked) in memory and puts the furniture on it, piece by piece. So that
+ * picture is looked for there, once; where the screen still shows it, the PlayStation's room of the same shape is shown. */
+static uint32_t *trophy_px;
+static int trophy_picture(uint32_t *out) {
+    static uint8_t bare[76800], pal[768]; static uint16_t at[64]; static int up, wait; const uint8_t *v = M + VGA_BASE; int i, x, y, u, n, best = 0, k[3], now[3] = {0}, then[3] = {1, 1, 1};
+    if (!trophy_on || !trophy_px) return 0;
+    if (!bare_found) {
+        static uint8_t fits[64][256]; static uint8_t before[768]; uint32_t a, most = 0, where = 0; int lit = 0; if (++wait % 10) return 0;
+        if (memcmp(before, vga_dac, 768)) { memcpy(before, vga_dac, 768); return 0; }      /* fading in */
+        for (i = 0; i < 256; i++) lit += far_apart(now_pal[i], 0) > 100;
+        if (lit < 60) return 0;                     /* still dark */
+        for (i = 0; i < 64; i++) { do { at[i] = (uint16_t)(320 * 30 + rnd() % 56000u); } while (far_apart(trophy_px[at[i]], 0) < 60); for (n = 0; n < 256; n++) fits[i][n] = far_apart(now_pal[n], trophy_px[at[i]]) < 40; }
+        for (a = 0x100000; a < 0x1000000 && most < 64; a++) {
+            const uint8_t *m = M + a; if (fits[0][m[at[0]]] + fits[1][m[at[1]]] + fits[2][m[at[2]]] + fits[3][m[at[3]]] < 3) continue;
+            for (n = i = 0; i < 64; i++) { n += fits[i][m[at[i]]]; if (i == 15 && n < 12) break; }
+            if (i == 64 && (uint32_t)n > most) { most = (uint32_t)n; where = a; }
+        }
+        if (rt_cfg.verbose) fprintf(stderr, "[better] the bare trophy room: %u of 64 at %x\n", most, where);
+        if (most < 58) { if (++missed > 5) trophy_on = 0; return 0; }
+        memcpy(bare, M + where, sizeof bare); memcpy(pal, vga_dac, 768); bare_found = 1; up = 0;
+    }
+#define SAME(U) for (n = 0, i = 97; i < 64000; i += 61) n += v[i] == bare[i + (U) * 320]
+    SAME(up); best = n; if (n < 600) for (u = 0; u <= 40; u++) { SAME(u); if (n > best) { best = n; up = u; } }
+    if (best < 300) return 0;                       /* of 1048: another screen */
+    for (i = 0; i < 768; i++) { now[i % 3] += vga_dac[i]; then[i % 3] += pal[i]; }
+    for (i = 0; i < 3; i++) { k[i] = now[i] * 256 / then[i]; if (k[i] > 245 && k[i] < 268) k[i] = 256; }
+    enhance_what = "trophy";
+    for (y = 0; y < ENH_H; y++) { int d = y / 6; const uint8_t *vi = v + d * 320, *b = bare + (d + up) * 320; const uint32_t *p = trophy_px + (d + up) * 320; uint32_t *o = out + y * 320;
+        for (x = 0; x < 320; x++) o[x] = vi[x] == b[x] && (p[x] & 0xffffff) && !((p[x] >> 8 & 255) > 200 && (p[x] >> 16 & 255) < 60) ? fade(p[x], k) : now_pal[vi[x]]; }
+    pieces_paint(out, 320, ENH_H / 200, v, now_pal);
+    return 1;
 }
 
 /* ------------------------------------------------------------------ music
@@ -274,7 +337,6 @@ static int have(const char *dir, const char *file) {
  * The DOS version shows the same rooms in few colours, 1 or 1.2 console lines to one of its own. A pixel is the bare room's if
  * it has the colour it has there most of the time, and that is near the console's. */
 typedef struct { const char *best, *other; float lines; int from, to, w, h; uint32_t *px; uint8_t *usual, *times; } Room;
-/* Not the trophy room: the consoles keep its furniture apart, and somewhat elsewhere. */
 static Room room[] = {{"s:CN", "p:SHOOT", 1.0f, 20, 40, 320, 240, 0, 0, 0}, {"p:LOCKER", NULL, 1.0f, 0, 120, 448, 320, 0, 0, 0}};   /* the last one scrolls */
 #define NROOM (int)(sizeof room / sizeof *room)
 static uint32_t *load_wide(const Room *r) {                     /* a picture larger than the screen */
@@ -363,13 +425,14 @@ static void pad_draw(uint32_t *out, const uint8_t *a, int aw, int ah, int w, dou
     }
 }
 static int near_(double a) { return (int)(a + 0.5); }
-static int whole_picture(uint32_t *out);
+static int whole_picture(uint32_t *out), loading_picture(uint32_t *out), trophy_picture(uint32_t *out);
 /* the picture shown, and the Saturn's small pictures over it */
 int enhance_picture(uint32_t *out) {
     const uint8_t *v = M + VGA_BASE; int x, y, done = whole_picture(out);
-    int small, letters; if (!on || vga_mode != 0x13 || movie_playing >= 0) return done;
-    small = sprites_there && enhance_use[0] && sprites_seen(v); letters = letters_seen(v); if (!small && !letters) return done;
+    int small, letters, him; if (!ready || vga_mode != 0x13 || movie_playing >= 0) return done;
+    small = enhance_use[0] && sprites_seen(v); letters = letters_seen(v); him = on && enhance_use[0] && star_seen(v); if (!small && !letters && !him) return done;
     if (!done) { read_pal(); for (y = 0; y < ENH_H; y++) for (x = 0; x < 320; x++) out[y * 320 + x] = now_pal[v[y / 6 * 320 + x]]; enhance_what = "small"; }
+    if (him) { read_pal(); star_paint(out, 320, ENH_H / 200, v, now_pal); }
     if (small) sprites_paint(out, 320, ENH_H / 200, v, now_pal);
     if (letters) { read_pal(); letters_paint(out, 320, ENH_H / 200, v, now_pal); }
     return 1;
@@ -412,15 +475,17 @@ static int whole_picture(uint32_t *out) {
 }
 
 void enhance_init(const char *dir, const char *data_dir) {
-    int i, n = 0;
+    int i, n = 0; ready = 1;
     snprintf(sdir, sizeof sdir, "%s/saturn", dir); snprintf(pdir, sizeof pdir, "%s/psx", dir);
     if (!have(sdir, "data/AAAAAADF")) sdir[0] = 0;
     if (!have(pdir, "pic/TOONWIN")) pdir[0] = 0;
     fprintf(stderr, "[better] Saturn content: %s, PlayStation content: %s\n", sdir[0] ? "yes" : "no", pdir[0] ? "yes" : "no");
     if (!sdir[0] && !pdir[0]) return;
-    rooms_init(); pads_init(data_dir); if (pdir[0]) chars_init(pdir); courts_init(pdir, sdir); sprites_init(sdir); letters_init(pdir);
+    rooms_init(); pads_init(data_dir); courts_init(pdir, sdir); sprites_init(sdir); sprites_init(pdir); letters_init(pdir);
     for (i = 0; i < NSCR; i++) if (!load_screen(&scr[i], data_dir)) scr[i].px = NULL; else n++;
     for (i = 0; i < NCARD; i++) if (!load_card(&card[i])) card[i].px = NULL; else n++;
+    trophy_px = load_sat("p:TROPHYBG");
+    if ((loading_px = load_sat("p:LOADING"))) for (i = 0; i < 320 * 240; i++) loading_px[i] |= 0xff000000u;
     on = 1;
     fprintf(stderr, "[better] %d pictures\n", n);
 }

@@ -21,11 +21,13 @@ The Mac code compiles but has never been run on a Mac.
 - 60 pictures a second. The game's own animations keep their original speed.
 
 ![The same moment in the original and here](docs/images/before-after.jpg)
-*Left: DOS, 1996. Right: here, without upscaling.*
+*Left: DOS, 1996. Right: here, without upscaling. The mark under a player fills up when they have the ball.*
 
 | Settings | A hidden court |
 |---|---|
 | ![Settings](docs/images/settings.jpg) | ![Western town](docs/images/hidden-court.jpg) |
+| **Before a match, black in the original** | **Daffy's trophy room** |
+| ![Loading screen](docs/images/loading.jpg) | ![Trophy room](docs/images/trophy-room.jpg) |
 
 ## Build
 

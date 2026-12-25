@@ -60,13 +60,14 @@ def screen(met, tims, want):
     o = array("H", (q | 0x8000 if q else 0 for q in o)); o.byteswap()
     return o.tobytes()
 os.makedirs(os.path.join(out, "pic"), exist_ok=True); B = os.path.join(out, "data", "MATT", "FLUFF", "BGS"); made = 0
-W = [(n, n, n) for n in "STAND STARLOSS STARWIN TOONLOSS TOONWIN PLCONT FINAL LCK1STAT LCK2STAT TRP1STAT TSN WELCOME".split()]
+W = [(n, n, n) for n in "STAND STARLOSS STARWIN TOONLOSS TOONWIN PLCONT FINAL GAMESTND LCK1STAT LCK2STAT TRP1STAT TSN WELCOME".split()]
 W += [(n + "LEAD", n + "LEAD" + s, n + "LEAD" + s) for n in ("LK1", "LK2", "LO", "SAM", "SP") for s in "LR"] + [("TRLEAD", "MTROPHY" + s, "MTROPHY" + s) for s in "LR"]
 for met, tim, name in W:
     q = screen(os.path.join(B, met + ".MET"), [os.path.join(B, tim + ".TIM")], name)
     if q: open(os.path.join(out, "pic", name), "wb").write(q); made += 1
-for met, tim, want, name in (("JUDD/SHOOTOUT/SHOOTOUT", "JUDD/SHOOTOUT/SHOOTBG", "SHOOTBG", "SHOOT"),):
-    try: q = screen(os.path.join(out, "data", met + ".MET"), [os.path.join(out, "data", tim + ".TIM")], want)
+for met, tim, want, name in (("JUDD/SHOOTOUT/SHOOTOUT", "JUDD/SHOOTOUT/SHOOTBG", "SHOOTBG", "SHOOT"), ("MATT/FLUFF/PLAYER/METAFILE", "JUDD/FLUFF/SELECTBG", "SELECTBG", "SELECTBG"),
+                             ("TOM/LOAD", "TOM/MISC/LOAD", "LOAD", "LOADING"), ("JUDD/TROPHY/TROPHYBG", "JUDD/TROPHY/TROPHYBG", "TROPHYBG", "TROPHYBG")):
+    try: q = screen(os.path.join(out, "data", met + (".MET" if os.path.exists(os.path.join(out, "data", met + ".MET")) else ".BIN")), [os.path.join(out, "data", tim + ".TIM")], want)
     except (OSError, KeyError, struct.error) as e: q = None; print("not found:", name, e)
     if q: open(os.path.join(out, "pic", name), "wb").write(q); made += 1
 def locker():                                                    # 448 x 320: larger than the screen, it scrolls
@@ -134,4 +135,97 @@ def letters(d):
 try: q = letters(os.path.join(out, "data", "MATT"))
 except (OSError, struct.error, IndexError) as e: q = None; print("not found: LETTERS", e)
 if q: open(os.path.join(out, "pic", "LETTERS"), "wb").write(q)
+
+# Poses of the player selection that only this version has with their shadow, in the form of saturn.py's SPRITES. Packed .HUF, see docs/formats.md.
+def packed(b, numbers=None):                                        # .HUF of kind 2: blocks of 8 x 8, a table of 4-bit steps
+    table, runs, colours, _, count, ncol, _, mask, value = struct.unpack_from("<9h", b, 2); numbers = range(count) if numbers is None else numbers
+    if b[0] != 2 or count <= max(numbers) or not 0 < ncol <= 256: raise ValueError("kind")
+    pics = []
+    for k in numbers:
+        o = struct.unpack_from("<I", b, b[1] + 4 * k)[0]; w = b[o + 4] + 1; n, base = struct.unpack_from("<Ii", b, o + 12); cw = w // 8; ch = (n + cw - 1) // cw; q = o + 20 + (n + 31) // 32 * 4; pic = bytearray(cw * ch * 64)
+        for i in range(n):
+            if not b[o + 20 + i // 8] >> i % 8 & 1: continue
+            a = struct.unpack_from("<H", b, q)[0]; q += 2
+            if a == 0xffff: a = struct.unpack_from("<I", b, q)[0]; q += 4
+            else: a = base + 2 * a
+            px = []; state = 0; v = value
+            while len(px) < 64:
+                for x in (b[a] >> 4, b[a] & 15):
+                    e = struct.unpack_from("<I", b, table + (state // 4 + x) * 4)[0]; state = e & 0xffff; run = runs + (e >> 16)
+                    for j in range(b[run], 0, -1): v = v + b[run + j] & mask; px.append(v)
+                a += 1
+            for j in range(8): at = (i // cw * 8 + j) * cw * 8 + i % cw * 8; pic[at:at + 8] = bytes(px[8 * j:8 * j + 8])
+        pics.append(struct.pack("<HH", cw * 8, ch * 8) + bytes(pic))
+    return struct.unpack_from(f"<{ncol}H", b, colours), pics
+def rgb(c): return bytes(x * 255 // 31 for x in (c & 31, c >> 5 & 31, c >> 10 & 31))
+def group(tag, pal, pics): return tag + struct.pack("<HH", 1, len(pics)) + b"".join(map(rgb, pal)) + bytes(768 - 3 * len(pal)) + b"".join(pics)
+def poses(d):
+    r = b""
+    for name, tag, numbers in (("BBINTRO", b"bb", range(81, 91)), ("FHINTRO", b"fh", [51]), ("SVINTRO", b"sv", [62])): r += group(tag, *packed(open(os.path.join(d, name + ".HUF"), "rb").read(), numbers))
+    return r
+# The furniture of Daffy's trophy room, in the same form; which piece is which of the DOS version's: runtime/sprites.inc.
+def entries(b):
+    p = 4; e = {}
+    for _ in range(struct.unpack_from("<I", b)[0]): z = b.index(b"\0", p); n = b[p:z].decode("latin-1").upper(); p += len(n) + 4 & ~3; e[n] = struct.unpack_from("<I", b, p)[0]; p += 8
+    return e
+def grid(cw, ch, blocks):                                         # blocks of 4 x 4, None = empty
+    pic = bytearray(cw * ch * 16)
+    for i, k in enumerate(blocks):
+        if k:
+            for j in range(4): at = (i // cw * 4 + j) * cw * 4 + i % cw * 4; pic[at:at + 4] = k[4 * j:4 * j + 4]
+    return struct.pack("<HH", cw * 4, ch * 4) + bytes(pic)
+def plain(b):                                                     # .HUF of kind 0: blocks as they are
+    first, _, ncol, _, count = struct.unpack_from("<5H", b, 2); pics = []
+    for o in struct.unpack_from(f"<{count}I", b, 24):
+        w, _, h, _, _, _, n = struct.unpack_from("<4BHHI", b, o + 4); cw, ch = (w + 3) // 4, (h + 3) // 4
+        if cw * ch != n: cw, ch = (w + 4) // 4, (h + 4) // 4
+        if cw * ch != n: raise ValueError("size")
+        q = o + 16 + (n + 31) // 32 * 4; k = []
+        for i in range(n):
+            if b[o + 16 + i // 8] >> i % 8 & 1: a = first + 16 * struct.unpack_from("<H", b, q)[0]; q += 2; k.append(b[a:a + 16])
+            else: k.append(None)
+        pics.append(grid(cw, ch, k))
+    return struct.unpack_from(f"<{ncol}H", b, 24 + 4 * count), pics
+def book(b):                                                      # .LOS: blocks from a book, of 16, 32 or 64 colours
+    _, blocks, colours, ncol, _, count, _, kind = struct.unpack_from("<8H", b); size = [bin(x).count("1") for x in struct.unpack_from("<4I", b, 40)]; base = struct.unpack_from("<4I", b, 56); pics = []
+    def block(i):
+        if kind == 0: return bytes(x for c in b[blocks + 8 * i:blocks + 8 * i + 8] for x in (c & 15, c >> 4))
+        if kind == 1: a = blocks + 20 * (i // 2); h = struct.unpack_from("<I", b, a)[0]; h = h if i & 1 else h << 4; a += 4 + 8 * (i & 1); up = [h >> r & 0x10101010 for r in range(4)]
+        else: a = blocks + 12 * i; h = struct.unpack_from("<I", b, a)[0]; a += 4; up = [x & 0x30303030 for x in (h << 4, h << 2, h, h >> 2)]
+        w = struct.unpack_from("<2I", b, a); return struct.pack("<4I", *((w[r // 2] >> 4 * (r & 1) & 0x0f0f0f0f) | up[r] for r in range(4)))
+    for o in struct.unpack_from(f"<{count}I", b, 72):
+        _, _, w, _, h, _, _, _, n = struct.unpack_from("<hh4BHHH", b, o); cw, ch = (w + 4) // 4, (h + 4) // 4; k = []
+        if cw * ch != n: pics.append(bytes(4)); continue
+        v = int.from_bytes(b[o + 14:o + 22 + 2 * n], "little")
+        for _ in range(n):
+            if not v & 1: v >>= 1; k.append(None); continue
+            c = v >> 1 & 3; v >>= 3; k.append(block(base[c] + (v & (1 << size[c]) - 1))); v >>= size[c]
+        pics.append(grid(cw, ch, k))
+    return struct.unpack_from(f"<{ncol}H", b, colours), pics
+FIXED = (("COUCHBG", b"a0"), ("CHARMBG", b"a1"), ("RTABLEBG", b"a2"), ("LCHAIRBG", b"a3"), ("RCHAIRBG", b"a4"), ("CHRARMBG", b"a5"))
+LOOSE = (("T_BAG", b"tg"), ("WINSHADE", b"ws"), ("LAMPTILT", b"lt"), ("COUCHCSN", b"cc"), ("LCHRCSN", b"lc"), ("RCHRCSN", b"rc"), ("FIRE", b"fi"), ("PNDULEM", b"pn"), ("DRESSER", b"dr"),
+         ("LTROPHY", b"lp"), ("RTROPHY", b"rp"), ("TANKBL", b"tb"), ("TANKNC", b"tn"), ("SCRBRD1", b"sb"))
+def furniture(d):
+    b = open(os.path.join(d, "TROPHY.MET"), "rb").read(); e = entries(b); r = b""
+    for name, tag in LOOSE: o = b[e[name + ".LOS"] + 12:]; r += group(tag, *{0: plain, 2: packed}.get(o[0], book)(o))
+    b = open(os.path.join(d, "TROPHYBG.MET"), "rb").read(); t = open(os.path.join(d, "TROPHYBG.TIM"), "rb").read(); e = entries(b); c = e["TROPHYBG.CEL"]
+    _, x, y, w, h = struct.unpack_from("<I4H", t, 8); v = array("H", bytes(1024 * 512 * 2))
+    for k in range(h): v[(y + k) * 1024 + x:(y + k) * 1024 + x + w] = array("H", t[20 + k * w * 2:20 + (k + 1) * w * 2])
+    for name, tag in FIXED:                                        # each fills the screen, and is empty but for the piece
+        o = [0] * 76800
+        for k in range(300):
+            i = struct.unpack_from("<H", b, e[name + ".BGD"] + 20 + 2 * k)[0]
+            if i == 0xffff: continue
+            X, Y, _, _, page = struct.unpack_from("<BBHHH", b, c + 20 + 8 * (i & 0x3fff)); s = ((page >> 4 & 1) * 256 + Y) * 1024 + (page & 15) * 64 + X
+            for j in range(16): at = (k // 20 * 16 + j) * 320 + k % 20 * 16; o[at:at + 16] = v[s + j * 1024:s + j * 1024 + 16]
+        on = [i for i, p in enumerate(o) if p]; x0, x1, y0, y1 = min(i % 320 for i in on), max(i % 320 for i in on) + 1, on[0] // 320, on[-1] // 320 + 1
+        pal = [0] + sorted(set(o) - {0}); n = {p: i for i, p in enumerate(pal)}
+        if len(pal) > 256: raise ValueError("colours")
+        r += group(tag, pal, [struct.pack("<HH", x1 - x0, y1 - y0) + bytes(n[o[y * 320 + x]] for y in range(y0, y1) for x in range(x0, x1))])
+    return r
+try: q = poses(os.path.join(out, "data", "JUDD", "FLUFF"))
+except (OSError, ValueError, struct.error, IndexError) as e: q = None; print("not found: player poses", e)
+try: q = (q or b"") + furniture(os.path.join(out, "data", "JUDD", "TROPHY"))
+except (OSError, KeyError, ValueError, struct.error, IndexError) as e: print("not found: trophy room furniture", e)
+if q: open(os.path.join(out, "pic", "SPRITES"), "wb").write(q)
 print(f"PlayStation: {count} files, {made} screens")

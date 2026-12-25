@@ -5,8 +5,8 @@
 #include <stdlib.h>
 #include <string.h>
 #include "courts.h"
-#define MOST 64
-static struct { Court c; int floor; } all[MOST]; static int n;
+#define MOST 80
+static struct { Court c; int floor, take; } all[MOST];          /* take: 0 Saturn, 1 PlayStation where it is as good, 2 PlayStation where Saturn's is better */ static int n;
 int courts_there;
 static uint32_t L16(const uint8_t *p) { return p[0] | (uint32_t)p[1] << 8; }
 static uint32_t L32(const uint8_t *p) { return L16(p) | L16(p + 2) << 16; }
@@ -19,7 +19,8 @@ static uint8_t *load(const char *dir, const char *name, long *size) {
     if (d && fread(d, 1, (size_t)*size, f) != (size_t)*size) { free(d); d = NULL; }
     fclose(f); return d;
 }
-static uint32_t *add(int w, int h, int floor) { uint32_t *o; if (n == MOST || w < 320 || w > 1024 || h < 60 || h > 256 || !(o = calloc((size_t)(w * h), 4))) return NULL; all[n].c.w = w; all[n].c.h = h; all[n].c.rgb = o; all[n++].floor = floor; return o; }
+static int now;
+static uint32_t *add(int w, int h, int floor) { uint32_t *o; if (n == MOST || w < 320 || w > 1024 || h < 60 || h > 256 || !(o = calloc((size_t)(w * h), 4))) return NULL; all[n].c.w = w; all[n].c.h = h; all[n].c.rgb = o; all[n].take = now; all[n++].floor = floor; return o; }
 
 static void playstation(const char *dir, const char *name, int floor) {
     char p[100]; long nt, nm; uint8_t *t, *m = NULL; const uint8_t *im; uint32_t pal[256], *o, q; int i, k, w, h, vx, vy, x, y, cw, ch; uint32_t e, map = 0, cel = 0;
@@ -40,6 +41,11 @@ static void playstation(const char *dir, const char *name, int floor) {
             for (y = 0; y < 16; y++) for (x = 0; x < 16; x++) { int X = sx + x, Y = sy + y; o[(i / cw * 16 + y) * cw * 16 + i % cw * 16 + x] = X >= 0 && X < w && Y >= 0 && Y < h ? pal[im[Y * w + X]] : 0xff000000u; }
         }
     }
+    if (map && cel && n && all[n - 1].c.rgb && !all[n - 1].floor) {     /* some end in black lines above the floor: the ground goes on instead */
+        uint32_t *q_ = all[n - 1].c.rgb; int W = all[n - 1].c.w, H = all[n - 1].c.h, good = H, dark;
+        for (y = H - 1; y > H - 12; y--) { for (x = dark = 0; x < W; x++) dark += !(q_[y * W + x] & 0xf0f0f0); if (dark * 20 < W * 19) break; good = y; }
+        for (y = good; y < H; y++) memcpy(q_ + y * W, q_ + (2 * good - 1 - y) * W, (size_t)W * 4);
+    }
     free(t); free(m);
 }
 static void saturn(const char *dir, const char *name) {
@@ -58,16 +64,22 @@ void courts_init(const char *ps, const char *sat) {
     static const char *const behind[] = {"BBBG", "COURTBG", "DOCKBG", "MMBG", "SNOWBG", "TOWNBG", "WATERBG", "WBBG", "WCBG"};
     static const char *const ground[] = {"BBCRT", "BGSCRT", "CINECRT8", "DDCRT", "DOCKCRT", "EFCRT", "FLCRT", "LBCRT", "MMCRT", "PLCRT", "PPCRT", "SNOWCRT", "SYCRT", "TDCRT", "TOURNCRT", "TOWNCRT", "WATERCRT", "WBCRT", "WCCOURT", "WCCRT", "YSCRT"};
     int i; char name[3];
-    if (ps[0]) { for (i = 0; i < 9; i++) playstation(ps, behind[i], 0); for (i = 0; i < 21; i++) playstation(ps, ground[i], 1); }
-    if (sat[0] && !n) for (i = 'K' * 26 + 'R' - 'A'; i <= 'L' * 26 + 25; i++) { name[0] = (char)(i / 26); name[1] = (char)('A' + i % 26); name[2] = 0; saturn(sat, name); }
+    /* The arena and its floors, and the moon, from Saturn: the PlayStation's arena ends in black, its moon is another picture. */
+    static const char *const elsewhere = " BBCRT DOCKCRT SNOWCRT TOWNCRT WATERCRT WBCRT WCCOURT ";
+    if (ps[0]) {
+        for (i = 0; i < 9; i++) { now = i == 1 || i == 3 ? 2 : 1; playstation(ps, behind[i], 0); }
+        for (i = 0; i < 21; i++) { char w[16]; snprintf(w, sizeof w, " %s ", ground[i]); now = strstr(elsewhere, w) ? 1 : 2; playstation(ps, ground[i], 1); }
+    }
+    now = 0;
+    if (sat[0]) for (i = 'K' * 26 + 'R' - 'A'; i <= 'L' * 26 + 25; i++) { name[0] = (char)(i / 26); name[1] = (char)('A' + i % 26); name[2] = 0; saturn(sat, name); }
     courts_there = n > 0;
     if (n) fprintf(stderr, "[better] %d pictures of courts\n", n);
 }
-const Court *courts_find(const uint8_t *px, int w, int h, const uint8_t *pal, int floor) {
+static int find(const uint8_t *px, int w, int h, const uint8_t *pal, int floor, int saturn) {
     int i, best = -1; double low = 1e9, all_low = 0, next = 1e9;
     for (i = 0; i < n; i++) {
         const Court *c = &all[i].c; double s = 0, mid = 0; long k = 0, km = 0; int x, y, cw = c->w < w ? c->w : w;
-        if (all[i].floor != floor || abs(c->w - w) > 4 || abs(c->h - h) > 8) continue;
+        if (all[i].floor != floor || !all[i].take != saturn || abs(c->w - w) > 4 || abs(c->h - h) > 8) continue;
         for (y = 1; y < h && y < c->h; y += 2) for (x = y / 2 % 3; x < cw; x += 3) {
             const uint8_t *a = pal + px[y * w + x] * 3; uint32_t v = c->rgb[y * c->w + x]; int d = abs(a[0] * 255 / 63 - (int)(v >> 16 & 255)) + abs(a[1] * 255 / 63 - (int)(v >> 8 & 255)) + abs(a[2] * 255 / 63 - (int)(v & 255));
             s += d / 3.0; k++; if (x > 370 && x < 540) { mid += d / 3.0; km++; }
@@ -77,6 +89,10 @@ const Court *courts_find(const uint8_t *px, int w, int h, const uint8_t *pal, in
         if (mid < low) next = low; else if (mid < next) next = mid;
         if (s < 45 && (mid < low - 0.3 || (mid < low + 0.3 && s < all_low))) { low = mid; all_low = s; best = i; }
     }
-    fprintf(stderr, "[better] court %s: %d of %d, differs by %.1f (%.1f), the next by %.1f\n", floor ? "floor" : "surroundings", best, n, best < 0 ? 0 : low, all_low, next);
-    return best >= 0 && (low < (floor ? 14 : 22) || (low < 40 && next > low * 1.6)) ? &all[best].c : NULL;
+    fprintf(stderr, "[better] court %s, %s: %d of %d, differs by %.1f (%.1f), the next by %.1f\n", floor ? "floor" : "surroundings", saturn ? "Saturn" : "PlayStation", best, n, best < 0 ? 0 : low, all_low, next);
+    return best >= 0 && (low < (floor ? 14 : 22) || (low < 40 && next > low * 1.6)) ? best : -1;
+}
+const Court *courts_find(const uint8_t *px, int w, int h, const uint8_t *pal, int floor) {
+    int p = find(px, w, h, pal, floor, 0), s = p < 0 || all[p].take == 2 ? find(px, w, h, pal, floor, 1) : -1;
+    return s >= 0 ? &all[s].c : p >= 0 ? &all[p].c : NULL;
 }

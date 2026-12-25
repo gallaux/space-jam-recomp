@@ -206,6 +206,7 @@ static int view_h, view_w = 320;                /* 200 lines, or ENH_H; WIDE_W i
 static void take_picture(void) {
     uint32_t pal[256]; int i;
     view_w = 320;
+    if (enhance_loading(view)) { view_h = ENH_H; return; }
     if (gl && (view_w = wide_picture(view)) != 0) { view_h = 200; return; }
     view_w = 320;
     if (enhance_picture(view)) { view_h = ENH_H; return; }
@@ -270,6 +271,7 @@ void host_apply(int s) {
     else if (s >= S_PICTURES && s <= S_SPEECH) enhance_use[s - S_PICTURES] = !setting[s];
     else if (s == S_PADS) enhance_pads = setting[s];
     else if (s == S_LETTERS) letters_on = setting[s];
+    else if (s == S_SHADOWS) shadows_solid = setting[s];
     else if (s == S_WIDE) wide_on = !setting[s];
     else if (s == S_CHEAT + CHEAT_COURTS) cheats = (cheats & ~(1u << CHEAT_COURTS | 15u << 17)) | (setting[s] ? 1u << CHEAT_COURTS | (uint32_t)setting[s] << 17 : 0);
     else if (s >= S_CHEAT) cheats = (cheats & ~(1u << (s - S_CHEAT))) | (uint32_t)(setting[s] != 0) << (s - S_CHEAT);

@@ -13,6 +13,7 @@
 #include "cpu.h"
 #include "rt.h"
 #include "sprites.h"
+#include "enhance.h"
 #include "snap.h"
 #ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
@@ -193,7 +194,7 @@ static void dos_open(int create) {
     for (h = 5; h < NFILES && files[h].obj; h++) {}
     if (h == NFILES) { dos_error(4); return; }
     files[h].obj = o + 1; files[h].pos = 0; files[h].writable = w;
-    sprites_file(name);
+    sprites_file(name); loading_file(name);
     if (rt_cfg.verbose) fprintf(stderr, "[dos] open %s -> %d\n", name, h);
     R(0) = (uint32_t)h;
     set_cf(0);

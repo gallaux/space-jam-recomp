@@ -4,6 +4,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "enhance.h"
 #include "net.h"
 #include "online_ui.h"
 #include "rt.h"
@@ -98,7 +99,7 @@ static void load(void) {
     drawn('<', 8, 12, 1, ".......#" ".....###" "....####" "..######" ".#######" "########" "########" ".#######" "..######" "....####" ".....###" ".......#");
     drawn('>', 8, 12, 1, "#......." "###....." "####...." "######.." "#######." "########" "########" "#######." "######.." "####...." "###....." "#.......");
     if ((b = whole("ART/OPTBKG.BMP", &n)) && n >= 1078 + 64000 && (board = malloc(320 * 200 * 3))) for (y = 0; y < 200; y++) for (x = 0; x < 320; x++) {
-        const uint8_t *c = b + 54 + 4 * b[1078 + (199 - y) * 320 + x]; uint8_t *o = board + (y * 320 + x) * 3; o[0] = c[2]; o[1] = c[1]; o[2] = c[0];
+        const uint8_t *c = b + 54 + 4 * b[1078 + (199 - y) * 320 + x]; uint8_t *o = board + (y * 320 + x) * 3; uint32_t v; o[0] = c[2]; o[1] = c[1]; o[2] = c[0]; if (enhance_pixel("OPTBKG", x, y, &v)) { o[0] = (uint8_t)(v >> 16); o[1] = (uint8_t)(v >> 8); o[2] = (uint8_t)v; }
         if (y >= 166 && o[0] + o[1] + o[2] < 24) { o[0] = 74; o[1] = 66; o[2] = 70; }                 /* the holes for the three buttons */
     }
     if (board) { board_w = 320; board_h = 200; for (i = 0; i < 2; i++) { uint8_t *t = twice_rgb(board, board_w, board_h); if (!t) break; free(board); board = t; board_w *= 2; board_h *= 2; } }
@@ -223,7 +224,7 @@ static void fill(void) {
         }
         add(R_USUAL, 0, "Back to the usual ones", "Forget what was changed on this page.");
     } else if (page_now == P_MINI) for (i = 0; i < 6; i++) add(R_MINI, i, minigame_name[i], mini_text[i]);
-    else if (page_now == P_DISPLAY) { static const uint8_t order[] = {S_FULLSCREEN, S_WIDE, S_UPSCALE, S_FILTER, S_PICTURES, S_LETTERS, S_PADS, S_SHAPE, S_SCALING, S_WHOLE, S_VSYNC};
+    else if (page_now == P_DISPLAY) { static const uint8_t order[] = {S_FULLSCREEN, S_WIDE, S_UPSCALE, S_FILTER, S_PICTURES, S_SHADOWS, S_LETTERS, S_PADS, S_SHAPE, S_SCALING, S_WHOLE, S_VSYNC};
         for (i = 0; i < (int)sizeof order; i++) { const Feature *f = &feature[order[i]]; snprintf(add(R_SET, order[i], f->title, f->text)->value, 50, "%s", f->choices ? f->choices[setting[order[i]]] : setting[order[i]] ? "On" : "Off"); } }
     else for (i = 0; i < NSETTING; i++) if (feature[i].page == page_now) snprintf(add(R_SET, i, feature[i].title, feature[i].text)->value, 50, "%s", feature[i].choices ? feature[i].choices[setting[i]] : setting[i] ? "On" : "Off");
     if (at[page_now] >= rows) at[page_now] = rows - 1;
