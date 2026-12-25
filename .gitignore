@@ -1,0 +1,24 @@
+# Everything taken or derived from the game lives in build/ and must never be committed.
+/build/
+# SDL2, librashader (README)
+/deps/
+__pycache__/
+# discs and what is on them, wherever they end up
+*.iso
+*.cue
+*.bin
+*.img
+*.7z
+*.zip
+*.exe
+*.dat
+*.snd
+*.csf
+*.ids
+*.smk
+*.grf
+*.bmp
+*.tim
+*.huf
+*.wav
+*.png

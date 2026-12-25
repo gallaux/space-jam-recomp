@@ -1,0 +1,82 @@
+/* PlayStation: JUDD/COURT/NAME.TIM, the floors whole, the places behind as 16 x 16 tiles put in order by NAME.MET.
+ * Saturn: maps of 8 x 8 tiles. Which is which is found by looking: the right place differs by some 4 of 255, any other by 40;
+ * floors differ only by what is painted in the middle, 5 against 9 there. */
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include "courts.h"
+#define MOST 64
+static struct { Court c; int floor; } all[MOST]; static int n;
+int courts_there;
+static uint32_t L16(const uint8_t *p) { return p[0] | (uint32_t)p[1] << 8; }
+static uint32_t L32(const uint8_t *p) { return L16(p) | L16(p + 2) << 16; }
+static uint32_t B16(const uint8_t *p) { return p[1] | (uint32_t)p[0] << 8; }
+static uint32_t B32(const uint8_t *p) { return B16(p) << 16 | B16(p + 2); }
+static uint32_t rgb(uint32_t v) { uint32_t r = v & 31, g = v >> 5 & 31, b = v >> 10 & 31; return 0xff000000u | (r << 3 | r >> 2) << 16 | (g << 3 | g >> 2) << 8 | (b << 3 | b >> 2); }
+static uint8_t *load(const char *dir, const char *name, long *size) {
+    char p[900]; FILE *f; uint8_t *d; snprintf(p, sizeof p, "%s/%s", dir, name); if (!(f = fopen(p, "rb"))) return NULL;
+    fseek(f, 0, SEEK_END); *size = ftell(f); rewind(f); d = *size > 64 ? calloc(1, (size_t)*size + 16) : NULL;
+    if (d && fread(d, 1, (size_t)*size, f) != (size_t)*size) { free(d); d = NULL; }
+    fclose(f); return d;
+}
+static uint32_t *add(int w, int h, int floor) { uint32_t *o; if (n == MOST || w < 320 || w > 1024 || h < 60 || h > 256 || !(o = calloc((size_t)(w * h), 4))) return NULL; all[n].c.w = w; all[n].c.h = h; all[n].c.rgb = o; all[n++].floor = floor; return o; }
+
+static void playstation(const char *dir, const char *name, int floor) {
+    char p[100]; long nt, nm; uint8_t *t, *m = NULL; const uint8_t *im; uint32_t pal[256], *o, q; int i, k, w, h, vx, vy, x, y, cw, ch; uint32_t e, map = 0, cel = 0;
+    snprintf(p, sizeof p, "data/JUDD/COURT/%s.TIM", name); if (!(t = load(dir, p, &nt))) return;
+    if (L32(t) != 16 || L32(t + 4) != 9 || (q = 8 + L32(t + 8)) + 12 > (uint32_t)nt || q < 532) { free(t); return; }
+    for (i = 0; i < 256; i++) pal[i] = rgb(L16(t + 20 + 2 * i));
+    vx = (int)L16(t + q + 4) * 2; vy = (int)L16(t + q + 6); w = (int)L16(t + q + 8) * 2; h = (int)L16(t + q + 10); im = t + q + 12;
+    if ((long)(q + 12) + (long)w * h > nt) { free(t); return; }
+    if (floor) { if ((o = add(w, h, 1))) for (i = 0; i < w * h; i++) o[i] = pal[im[i]]; free(t); return; }
+    snprintf(p, sizeof p, "data/JUDD/COURT/%s.MET", name); if (!(m = load(dir, p, &nm))) { free(t); return; }
+    for (k = (int)L32(m), e = 4; k > 0 && k < 9 && e + 60 < (uint32_t)nm; k--) { size_t l = strnlen((char *)m + e, 40); uint32_t at = L32(m + e + ((l + 4) & ~3u)); if (l > 4 && !strcmp((char *)m + e + l - 4, ".BGD")) map = at; if (l > 4 && !strcmp((char *)m + e + l - 4, ".CEL")) cel = at; e += (uint32_t)((l + 4) & ~3u) + 8; }
+    if (map && cel && map + 20 < (uint32_t)nm) {
+        cw = m[map + 16]; ch = m[map + 17];
+        if (m[map + 18] == 16 && m[map + 19] == 16 && map + 20 + 2 * (uint32_t)(cw * ch) <= (uint32_t)nm && (o = add(cw * 16, ch * 16, 0))) for (i = 0; i < cw * ch; i++) {
+            uint32_t c = L16(m + map + 20 + 2 * i), a = cel + 20 + 8 * c, page; int sx, sy;
+            if (c == 0xffff || a + 8 > (uint32_t)nm) { for (y = 0; y < 16; y++) for (x = 0; x < 16; x++) o[(i / cw * 16 + y) * cw * 16 + i % cw * 16 + x] = 0xff000000u; continue; }
+            page = L16(m + a + 6); sx = (int)(page & 15) * 128 + m[a] - vx; sy = (int)(page >> 4 & 1) * 256 + m[a + 1] - vy;
+            for (y = 0; y < 16; y++) for (x = 0; x < 16; x++) { int X = sx + x, Y = sy + y; o[(i / cw * 16 + y) * cw * 16 + i % cw * 16 + x] = X >= 0 && X < w && Y >= 0 && Y < h ? pal[im[Y * w + X]] : 0xff000000u; }
+        }
+    }
+    free(t); free(m);
+}
+static void saturn(const char *dir, const char *name) {
+    char p[60]; long size; uint8_t *b; uint32_t pal[256], *o; int cw, ch, w, h, tiles, i, x, y; const uint8_t *map, *t;
+    snprintf(p, sizeof p, "data/AAAAAA%s", name); if (!(b = load(dir, p, &size))) return;
+    cw = (int)B32(b + 8); ch = (int)B32(b + 12); w = (int)B32(b + 16); h = (int)B32(b + 20); tiles = (int)B32(b + 24);
+    if (B32(b) == 256 && cw == 114 && ch > 0 && ch < 32 && w <= cw * 8 && h <= ch * 8 && tiles > 0 && tiles < 4096 && size == 560 + cw * ch * 2 + tiles * 64) {
+        for (i = 0; i < 256; i++) pal[i] = rgb(B16(b + 48 + 2 * i));
+        pal[0] = 0;                                 /* nothing: the DOS pixel stays */
+        map = b + 560; t = map + cw * ch * 2;
+        if ((o = add(w, h, h == 120))) for (y = 0; y < h; y++) for (x = 0; x < w; x++) { int c = (int)(B16(map + 2 * (y / 8 * cw + x / 8)) & 0x3fff) >> 1; o[y * w + x] = c < tiles ? pal[t[c * 64 + (y & 7) * 8 + (x & 7)]] : 0xff000000u; }
+    }
+    free(b);
+}
+void courts_init(const char *ps, const char *sat) {
+    static const char *const behind[] = {"BBBG", "COURTBG", "DOCKBG", "MMBG", "SNOWBG", "TOWNBG", "WATERBG", "WBBG", "WCBG"};
+    static const char *const ground[] = {"BBCRT", "BGSCRT", "CINECRT8", "DDCRT", "DOCKCRT", "EFCRT", "FLCRT", "LBCRT", "MMCRT", "PLCRT", "PPCRT", "SNOWCRT", "SYCRT", "TDCRT", "TOURNCRT", "TOWNCRT", "WATERCRT", "WBCRT", "WCCOURT", "WCCRT", "YSCRT"};
+    int i; char name[3];
+    if (ps[0]) { for (i = 0; i < 9; i++) playstation(ps, behind[i], 0); for (i = 0; i < 21; i++) playstation(ps, ground[i], 1); }
+    if (sat[0] && !n) for (i = 'K' * 26 + 'R' - 'A'; i <= 'L' * 26 + 25; i++) { name[0] = (char)(i / 26); name[1] = (char)('A' + i % 26); name[2] = 0; saturn(sat, name); }
+    courts_there = n > 0;
+    if (n) fprintf(stderr, "[better] %d pictures of courts\n", n);
+}
+const Court *courts_find(const uint8_t *px, int w, int h, const uint8_t *pal, int floor) {
+    int i, best = -1; double low = 1e9, all_low = 0, next = 1e9;
+    for (i = 0; i < n; i++) {
+        const Court *c = &all[i].c; double s = 0, mid = 0; long k = 0, km = 0; int x, y, cw = c->w < w ? c->w : w;
+        if (all[i].floor != floor || abs(c->w - w) > 4 || abs(c->h - h) > 8) continue;
+        for (y = 1; y < h && y < c->h; y += 2) for (x = y / 2 % 3; x < cw; x += 3) {
+            const uint8_t *a = pal + px[y * w + x] * 3; uint32_t v = c->rgb[y * c->w + x]; int d = abs(a[0] * 255 / 63 - (int)(v >> 16 & 255)) + abs(a[1] * 255 / 63 - (int)(v >> 8 & 255)) + abs(a[2] * 255 / 63 - (int)(v & 255));
+            s += d / 3.0; k++; if (x > 370 && x < 540) { mid += d / 3.0; km++; }
+        }
+        if (!k || !km) continue;
+        s /= k; mid /= km; if (!floor) mid = s;
+        if (mid < low) next = low; else if (mid < next) next = mid;
+        if (s < 45 && (mid < low - 0.3 || (mid < low + 0.3 && s < all_low))) { low = mid; all_low = s; best = i; }
+    }
+    fprintf(stderr, "[better] court %s: %d of %d, differs by %.1f (%.1f), the next by %.1f\n", floor ? "floor" : "surroundings", best, n, best < 0 ? 0 : low, all_low, next);
+    return best >= 0 && (low < (floor ? 14 : 22) || (low < 40 && next > low * 1.6)) ? &all[best].c : NULL;
+}
