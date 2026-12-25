@@ -72,6 +72,7 @@ static int far_apart(uint32_t a, uint32_t b) {       /* largest channel differen
 }
 static uint32_t rnd(void) { static uint32_t s = 12345; s = s * 1103515245u + 12345u; return s >> 8; }
 
+static int loading_picture(uint32_t *out), trophy_picture(uint32_t *out);
 static int load_screen(Screen *s, const char *data_dir) {
     char p[700]; long n = 0; uint8_t *b; int x, y, i, k, common = 0, good = 0; unsigned cnt[256] = {0}; uint8_t *raw;
     snprintf(p, sizeof p, "%s/ART/%s.BMP", data_dir, s->bmp);
@@ -425,7 +426,7 @@ static void pad_draw(uint32_t *out, const uint8_t *a, int aw, int ah, int w, dou
     }
 }
 static int near_(double a) { return (int)(a + 0.5); }
-static int whole_picture(uint32_t *out), loading_picture(uint32_t *out), trophy_picture(uint32_t *out);
+static int whole_picture(uint32_t *out);
 /* the picture shown, and the Saturn's small pictures over it */
 int enhance_picture(uint32_t *out) {
     const uint8_t *v = M + VGA_BASE; int x, y, done = whole_picture(out);
