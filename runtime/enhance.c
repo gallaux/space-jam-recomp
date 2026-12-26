@@ -304,7 +304,7 @@ int enhance_music(int track, uint32_t pos, int vol, int16_t *add, int n) {
 
 /* The menus have a sound of 2.5 seconds, over and over. Every song of the game is in sound/music.snd, one WAV file after the other, and in
  * stereo on the Saturn disc: one of them is played instead. */
-int menu_song; static char music_snd[700];
+int menu_song = 5; static char music_snd[700];
 int enhance_menu_song(uint32_t pos, int vol, int16_t *add, int n) {
     static const uint8_t dos[5] = {1, 4, 3, 2, 0}, cd[5] = {16, 13, 15, 14, 10}; static FILE *f; static int now = -1, channels; static uint32_t from, len, at; int i, got = 0, key;
     if (menu_song < 0 || menu_song > 4 || !ready) return 0;
@@ -332,7 +332,7 @@ int enhance_menu_song(uint32_t pos, int vol, int16_t *add, int n) {
     return 1;
 }
 
-/* The PlayStation's sounds of a match, VABS/BBALL: the first 23 have the numbers they have in the DOS version's GAME.SND. Its usual ADPCM, played at 15.4 kHz. */
+/* The PlayStation's sounds of a match, VABS/BBALL: the first 23 have the numbers they have in the DOS version's GAME.SND. Its usual ADPCM, played at 15.8 kHz. */
 const int16_t *enhance_match_sound(int number, int *frames) {
     static const int f[5][2] = {{0, 0}, {60, 0}, {115, -52}, {98, -55}, {122, -60}}; static struct { int16_t *px; int len, tried; } have_[23]; char p[700]; long nh = 0, nb = 0; uint8_t *h, *b;
     if (!enhance_use[1] || number < 0 || number > 22) return NULL;

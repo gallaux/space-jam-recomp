@@ -61,7 +61,7 @@ static int endless(const Voice *v, uint32_t len) { return v->used && v->status =
 /* n frames of a PlayStation sound from the position `from` (in 1/44100 s) on */
 static void add_sound(int32_t *acc, const int16_t *s, int len, double from, int n, float gain, int endless_) {
     int i, l; for (i = 0; i < n; i++) {
-        double at_ = (from + i) * 15384 / SOUND_RATE; int q = (int)at_; float t = (float)(at_ - q), a, b, c, d; if (!endless_ && q >= len - 2) return;
+        double at_ = (from + i) * CONSOLE_RATE / SOUND_RATE; int q = (int)at_; float t = (float)(at_ - q), a, b, c, d; if (!endless_ && q >= len - 2) return;
         a = s[(q + len - 1) % len]; b = s[q % len]; c = s[(q + 1) % len]; d = s[(q + 2) % len];
         l = (int)((b + 0.5f * t * (c - a + t * (2 * a - 5 * b + 4 * c - d + t * (3 * (b - c) + d - a)))) * gain); acc[2 * i] += l; acc[2 * i + 1] += l;
     }
@@ -87,8 +87,9 @@ void sound_mix(int16_t *out, int n) {
     }
     if (replaced && music->status == ST_PLAYING) for (i = 0; i < 2 * n; i++) acc[i] = better[i];
     for (k = 0; k < NVOICE && !menu; k++) if (voice[k].used && voice[k].status == ST_PLAYING && !voice[k].stream && !voice[k].loops && voice[k].frames[0] == 110647) menu = &voice[k];      /* the 2.5 seconds of the menus */
-    if (menu) { if (!(music && music->status == ST_PLAYING) && enhance_menu_song(at.menu, menu->vol, better, sound_quiet ? 0 : n)) for (i = 0; i < 2 * n; i++) acc[i] += better[i]; else menu = NULL; at.menu += (uint32_t)n; }
     for (k = 0; k < NVOICE; k++) { if (endless(&voice[k], DRUMS_LEN)) drums = 1; if (endless(&voice[k], CROWD_LEN)) crowd = 1; }
+    if (menu && crowd) menu = NULL;                 /* the player selection keeps its own short loop */
+    if (menu) { if (!(music && music->status == ST_PLAYING) && enhance_menu_song(at.menu, menu->vol, better, sound_quiet ? 0 : n)) for (i = 0; i < 2 * n; i++) acc[i] += better[i]; else menu = NULL; at.menu += (uint32_t)n; }
     match = drums && enhance_use[1]; if (!crowd) at.crowd = 0; if (!drums) at.drums = 0;
     gag = costumes_worn() && at.bank == 387 && (at.line == 118 || at.line == 119);      /* said of Wile E.'s rockets and springs only */
     said = !gag && speech && speech->status == ST_PLAYING && at.bank && enhance_speech(at.bank, at.line, at.said, speech->vol, line, sound_quiet ? 0 : n);

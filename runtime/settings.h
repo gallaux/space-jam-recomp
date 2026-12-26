@@ -1,4 +1,4 @@
-/* What the player chose (saves/settings.ini) and the settings menu (F1, or the controller's Guide button or Back + Start). */
+/* What the player chose (saves/settings.ini) and the settings menu (F1, or the controller's Select or Guide button). */
 #pragma once
 #include <SDL.h>
 #include <stdint.h>
@@ -19,6 +19,7 @@ int settings_percent(void);                             /* volume */
 void host_apply(int s);                                 /* a setting changed */
 int host_key_of(int player, int action);                /* SDL scancode the game itself has for it */
 void host_to_menu(void);                                /* leave what is going on for the main menu */
+int host_has_pad(void);                                 /* a controller is plugged in */
 void host_menu_sound(int which);                        /* 0 = move, 1 = choose */
 enum { P_MAIN, P_GAME, P_DISPLAY, P_SOUND, P_CONTROLS, P_CHEATS, P_MINI, NPAGE };
 typedef struct { int page; const char *title, *text; const char *const *choices; } Feature;       /* no choices: off or on */

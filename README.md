@@ -58,7 +58,7 @@ Optional, for upscaling and CRT filters: [librashader](https://github.com/Snowfl
 
 Four can play, in any mix. Controllers come first, keyboard players fill the places left. Many keyboards lose keys when several people press at once.
 
-- **F1** (Guide, or Back + Start on a controller): all settings, keys and cheats. **F11**: full screen. **F12**: next filter.
+- **F1** (Select or Guide on a controller): all settings, keys and cheats. The mouse works there and on the main menu. **F11**: full screen. **F12**: next filter.
 - Up to three people a side. The computer plays the rest.
 - Saves and settings are in `build/saves`.
 
@@ -77,7 +77,7 @@ Main menu > **Online Play**. Two to four people on two to four computers, one or
 ![Bugs and Sylvester without and with costumes](docs/images/costumes.jpg)
 
 F1 > Display > B-Ball costumes. Bugs, Daffy, Elmer, Wile E. Coyote, Taz, Sam and Sylvester then play their matches as they were in
-*Looney Tunes B-Ball* (USA version needed). Looks only: they play the same. The sounds of props they don't have there, such as Wile E.'s rockets, are left out.
+*Looney Tunes B-Ball* (USA version needed). Looks only: they play the same. The sounds of props they don't have there, such as Wile E.'s springs, are left out.
 
 ## Fixed in the original
 

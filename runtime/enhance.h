@@ -12,7 +12,8 @@ int enhance_picture(uint32_t *out);                 /* 1 = out (ENH_W x ENH_H, 0
 /* 1 = add (stereo) replaces the game's; pos: frames since it began, which may go back (net.cpp) */
 int enhance_music(int track, uint32_t pos, int vol, int16_t *add, int frames);
 int enhance_menu_song(uint32_t pos, int vol, int16_t *add, int frames);      /* a whole song where the menus repeat 2.5 seconds */
-const int16_t *enhance_match_sound(int number, int *frames);        /* the PlayStation's, at 15384 Hz, or NULL */
+const int16_t *enhance_match_sound(int number, int *frames);        /* the PlayStation's, at CONSOLE_RATE, or NULL */
+#define CONSOLE_RATE 15762                          /* a pitch of 1464, of 4096 for 44100 */
 extern int menu_song;                                             /* 0 to 4, 5 = as it was */
 int enhance_speech(int bank_size, int number, uint32_t pos, int vol, int16_t *add, int frames);
 void main_menu_init(const char *data_dir, const uint32_t *background);      /* main_menu.c */

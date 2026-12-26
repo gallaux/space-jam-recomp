@@ -27,7 +27,8 @@ void costumes_init(const char *dir) {               /* for each: 16 colours, how
 static void cloth(Cloth *c, const uint8_t *p, int who) { c->w = L16(p); c->h = L16(p + 2); c->px = p + 4; c->pal = one[who].pal; }
 int costume_pose(int who, int frame, Cloth *c, int *dx, int *dy) {
     const Worn *w; if (frame < 0 || frame >= nworn[who]) return 0;
-    w = worn[who] + frame; if (w->pose < 0 || w->pose >= one[who].n) return 0;
+    w = worn[who] + frame; if (w->pose == -2) { static const uint8_t none[4]; cloth(c, none, who); *dx = *dy = 0; return 1; }      /* out of sight */
+    if (w->pose < 0 || w->pose >= one[who].n) return 0;
     cloth(c, one[who].pose[w->pose], who); *dx = w->dx; *dy = w->dy; return 1;
 }
 int costume_head(int face, Cloth *c) {

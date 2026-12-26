@@ -133,6 +133,7 @@ void F_00026918(void) {
     static uint8_t was[64000]; if (is) memcpy(was, M + to, 64000);
     F_00026918_orig();
     if (mine) art_front(e, x0, y0, from);
+    if (!drawing && from == 0x298aau) for (x = 0; x < 8; x++) rt_poll();      /* a sign: the game draws it and copies the screen again and again until its time is over. Fewer times will do */
     if (is) for (y = y0 < 0 ? 0 : y0; y < y0 + h && y < 200; y++) for (x = x0 < 0 ? 0 : x0; x < x0 + w && x < 320; x++) {
         int at = y * 320 + x, c = M[to + (uint32_t)at], r = vga_dac[c * 3], g = vga_dac[c * 3 + 1], b = vga_dac[c * 3 + 2];
         if (c != was[at] && g < 12 && b < 12 && (r > 24 || r < 8)) { flag[at] = (uint8_t)c; flag_set[at] = 1; flags = 1; }
@@ -291,12 +292,19 @@ static int renumbered(const uint8_t *v, const uint8_t *full, uint8_t *to, int *k
  * the menu, which looks the same further on), and the other is put with the end of its barrel where the yellow one's was. */
 static struct { const uint8_t *px, *pal; int w, h, x, y, tip; } gun;       /* x, y: where the end of the barrel goes; tip: its row in px */
 static void take_pointer(const uint8_t *v, const uint8_t *to, uint8_t *p, uint8_t *covered) {
-    static uint16_t below[200][40]; static int kept_at[2]; uint8_t gap_plain;
-    int x, y, n = 0, x0 = 320, x1 = -1, y0 = 200, y1 = -1, sum = 0, many = 0, gap, off = (ww - 320) / 2;
+    static uint16_t below[200][40], todo[64000]; static uint8_t part_of[64000]; static int kept_at[2]; uint8_t gap_plain;
+    int i, x, y, n = 0, x0 = 320, x1 = -1, y0 = 200, y1 = -1, sum = 0, many = 0, gap, off = (ww - 320) / 2;
     gun.px = sprites_picture("pt", 0, &gun.w, &gun.h, &gun.pal); if (!gun.px || menu[1] < 0) { gun.px = NULL; return; }
-    for (y = menu[2] < 6 ? 0 : menu[2] - 6; y < 200 && y < menu[3] + 6; y++) for (x = menu[0] < 44 ? 0 : menu[0] - 44; x < menu[0] + 24; x++) { int at = y * 320 + x; if (v[at] != to[shown[at]] && YELLOW(v[at])) { n++; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; } }
+    /* the largest piece in yellow: a player who stands beside the menu may have some too */
+    memset(part_of, 0, sizeof part_of); for (y = menu[2] < 6 ? 0 : menu[2] - 6; y < 200 && y < menu[3] + 6; y++) for (x = menu[0] < 44 ? 0 : menu[0] - 44; x < menu[0] + 24; x++) { int at = y * 320 + x; part_of[at] = v[at] != to[shown[at]] && YELLOW(v[at]); }
+    for (i = 0; i < 64000; i++) if (part_of[i] == 1) {
+        int a = 0, b = 1, X0 = 320, X1 = -1, Y0 = 200, Y1 = -1; todo[0] = (uint16_t)i; part_of[i] = 2;
+        while (a < b) { int at = todo[a++], u, w_; x = at % 320; y = at / 320; if (x < X0) X0 = x; if (x > X1) X1 = x; if (y < Y0) Y0 = y; if (y > Y1) Y1 = y;
+            for (w_ = -1; w_ <= 1; w_++) for (u = -1; u <= 1; u++) if (x + u >= 0 && x + u < 320 && y + w_ >= 0 && y + w_ < 200 && part_of[at + w_ * 320 + u] == 1) { part_of[at + w_ * 320 + u] = 2; todo[b++] = (uint16_t)(at + w_ * 320 + u); } }
+        if (b > n && Y1 - Y0 <= 45) { n = b; x0 = X0; x1 = X1; y0 = Y0; y1 = Y1; }
+    }
     if (rt_cfg.verbose) fprintf(stderr, "[wide] the menu's pointer: %d pixels, %d to %d, %d to %d; menu %d to %d, %d to %d\n", n, x0, x1, y0, y1, menu[0], menu[1], menu[2], menu[3]);
-    if (n < 150 || y1 - y0 > 45) { gun.px = NULL; return; }
+    if (n < 150) { gun.px = NULL; return; }
     for (y = y0; y <= y1; y++) for (x = x1 - 2; x <= x1; x++) if (YELLOW(v[y * 320 + x])) { sum += y; many++; }
     gun.x = x1; gun.y = (sum + many / 2) / many;
     for (sum = many = 0, x = gun.w - 1; x >= 0 && !many; x--) for (y = 0; y < gun.h; y++) if (gun.px[y * gun.w + x]) { sum += y; many++; }

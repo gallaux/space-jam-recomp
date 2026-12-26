@@ -213,7 +213,7 @@ static void read_pads(InputFrame *f) {
             if (action_down(c, now, p, BTN_PAUSE)) input_set(f, KEY(0x01));
         } else {                                                        /* the game confirms with one bit and cancels with another, */
             if (BUTTON(SDL_CONTROLLER_BUTTON_A)) v |= PAD_SWITCH;       /* which for pad 4 are not quite those of the others */
-            if (BUTTON(SDL_CONTROLLER_BUTTON_B) || BUTTON(SDL_CONTROLLER_BUTTON_BACK)) v |= PAD_SHOOT | (p < 3 ? PAD_PASS : 0);
+            if (BUTTON(SDL_CONTROLLER_BUTTON_B)) v |= PAD_SHOOT | (p < 3 ? PAD_PASS : 0);
             if (BUTTON(SDL_CONTROLLER_BUTTON_START)) input_set(f, KEY(0x1c));
         }
         f->pad[p] = v;
@@ -381,11 +381,25 @@ static int typing_event(const SDL_Event *e) {           /* 1 = it was for the te
 }
 static int full_screen_key(const SDL_Event *e) { return e->key.keysym.scancode == SDL_SCANCODE_F11 || (e->key.keysym.scancode == SDL_SCANCODE_RETURN && e->key.keysym.mod & KMOD_ALT); }
 static void toggle_full_screen(void) { setting[S_FULLSCREEN] = !setting[S_FULLSCREEN]; host_apply(S_FULLSCREEN); settings_save(); }
-/* Guide, or Back and Start together */
+/* Select or Guide; with something else on Select, that and Start together */
 static int menu_buttons(SDL_JoystickID id, int b) {
     SDL_GameController *c = SDL_GameControllerFromInstanceID(id);
-    if (b == SDL_CONTROLLER_BUTTON_GUIDE) return 1;
+    int p, a; if (b == SDL_CONTROLLER_BUTTON_GUIDE) return 1;
+    if (b == SDL_CONTROLLER_BUTTON_BACK) for (p = 0; p < NPAD; p++) if (pad[p] && pad[p] == c) { for (a = 0; a < NBTN && pad_bind[p][a] != 1 + b; a++) ; if (a == NBTN) return 1; }
     return c && (b == SDL_CONTROLLER_BUTTON_BACK || b == SDL_CONTROLLER_BUTTON_START) && SDL_GameControllerGetButton(c, SDL_CONTROLLER_BUTTON_BACK) && SDL_GameControllerGetButton(c, SDL_CONTROLLER_BUTTON_START);
+}
+/* the main menu by mouse: a button lights up under it, a click chooses it */
+static int mouse_test[8][4], mouse_tests;           /* tests: "mouse:FRAME:X:Y:CLICK" */
+static unsigned poke[8][3]; static int npoke;        /* tests: "poke:FRAME:ADDRESS:VALUE" */
+static int click;                                   /* frames for which Enter is held for one */
+static void main_menu_mouse(int clicked, int x, int y) {
+    static const struct { short x0, x1, y0, y1; } b[4] = {{3, 104, 164, 199}, {108, 211, 164, 199}, {215, 317, 164, 199}, {278, 320, 86, 163}};
+    static Glass g; static int gkey[7]; const Glass *bent; int w, h, W, H, i; float X, Y; SDL_Rect r; if (!input_at_main_menu() || net_on() || typing || click) return;
+    SDL_GetWindowSize(win, &w, &h); SDL_GL_GetDrawableSize(win, &W, &H); if (w <= 0 || h <= 0) return;
+    SDL_ShowCursor(1); r = place(W, H); X = (float)x * (float)W / (float)w; Y = (float)y * (float)H / (float)h; bent = glass_of(&g, gkey, view_w, r);
+    if (bent && X >= 0 && Y >= 0 && X < (float)bent->W && Y < (float)bent->H) { const int16_t *f = bent->from + 2 * ((size_t)Y * (size_t)bent->W + (size_t)X); X += (float)f[0] / 16; Y += (float)f[1] / 16; }
+    X = (X - (float)r.x) * 320 / (float)r.w; Y = (Y - (float)r.y) * 200 / (float)r.h;
+    for (i = 0; i < 4; i++) if (X >= b[i].x0 && X < b[i].x1 && Y >= b[i].y0 && Y < b[i].y1) { if (i != main_menu_at && i != main_menu_point) host_menu_sound(0); main_menu_point = i; if (clicked) click = 4; }
 }
 static void events(void) {
     SDL_Event e;
@@ -399,6 +413,8 @@ static void events(void) {
         else tapped[e.key.keysym.scancode] = 1;
         break;
     case SDL_CONTROLLERBUTTONDOWN: if (menu_buttons(e.cbutton.which, e.cbutton.button)) want_menu = gl; break;
+    case SDL_MOUSEMOTION: main_menu_mouse(0, e.motion.x, e.motion.y); break;
+    case SDL_MOUSEBUTTONDOWN: if (e.button.button == SDL_BUTTON_LEFT) main_menu_mouse(1, e.button.x, e.button.y); break;
     case SDL_CONTROLLERDEVICEADDED: pad_added(e.cdevice.which); break;
     case SDL_CONTROLLERDEVICEREMOVED: pad_removed(e.cdevice.which); break;
     default: break;
@@ -440,6 +456,8 @@ void host_menu_sound(int which) {
     }
     if (out && pcm[which]) { int16_t *t = malloc(len[which]); Uint32 i, v = (Uint32)settings_percent(); if (!t) return; for (i = 0; i < len[which] / 2; i++) t[i] = (int16_t)(((int16_t *)pcm[which])[i] * (int)v / 200); SDL_ClearQueuedAudio(out); SDL_QueueAudio(out, t, len[which]); free(t); }
 }
+static int pretend;                                 /* tests: a controller is there */
+int host_has_pad(void) { int i; for (i = 0; i < NPAD; i++) if (pad[i]) return 1; return pretend; }
 static unsigned menu_held(void) {
     const Uint8 *k = SDL_GetKeyboardState(NULL); unsigned v = 0; int i;
     if (k[SDL_SCANCODE_UP]) v |= MENU_UP; if (k[SDL_SCANCODE_DOWN]) v |= MENU_DOWN; if (k[SDL_SCANCODE_LEFT]) v |= MENU_LEFT; if (k[SDL_SCANCODE_RIGHT]) v |= MENU_RIGHT;
@@ -473,7 +491,7 @@ static uint16_t raw_pad(int p) {
     if ((double)x * x + (double)y * y > 11000.0 * 11000.0) { if (abs(x) * 12 > abs(y) * 5) v |= x > 0 ? RAW_RIGHT : RAW_LEFT; if (abs(y) * 12 > abs(x) * 5) v |= y > 0 ? RAW_DOWN : RAW_UP; }
     if (action_down(c, now, p, BTN_PASS)) v |= RAW_PASS; if (action_down(c, now, p, BTN_SHOOT)) v |= RAW_SHOOT; if (action_down(c, now, p, BTN_TURBO)) v |= RAW_TURBO;
     if (action_down(c, now, p, BTN_SWITCH)) v |= RAW_SWITCH; if (action_down(c, now, p, BTN_PAUSE)) v |= RAW_PAUSE;
-    if (BUTTON(SDL_CONTROLLER_BUTTON_A)) v |= RAW_CONFIRM; if (BUTTON(SDL_CONTROLLER_BUTTON_B) || BUTTON(SDL_CONTROLLER_BUTTON_BACK)) v |= RAW_CANCEL; if (BUTTON(SDL_CONTROLLER_BUTTON_START)) v |= RAW_START;
+    if (BUTTON(SDL_CONTROLLER_BUTTON_A)) v |= RAW_CONFIRM; if (BUTTON(SDL_CONTROLLER_BUTTON_B)) v |= RAW_CANCEL; if (BUTTON(SDL_CONTROLLER_BUTTON_START)) v |= RAW_START;
     return v;
 }
 static uint16_t raw_keys(int set) {                     /* either half of the keyboard */
@@ -525,12 +543,12 @@ static void menu_loop(void) {
     want_menu = 0;
     if (dev && !net_on() && !input_at_main_menu()) SDL_PauseAudioDevice(dev, 1);
     SDL_ShowCursor(1); menu_open();
-    if (menu_test) { menu_still = 1;                                   /* tests: "menu:FRAME:UDLRCB...", K = the key G is pressed, P = button Y */
+    if (menu_test) { menu_still = 1;                                   /* tests: "menu:FRAME:UDLRCB...", K = the key G is pressed, P = button Y, J = a controller is there, x y z = the mouse on a button below */
         char name[40]; int n = 0;
         for (; *menu_test && menu_is_open(); menu_test++) {
             static const char names[] = "UDLRCB"; const char *q = strchr(names, *menu_test);
             menu_press(0);
-            if (*menu_test == 'K') menu_captured(SDL_SCANCODE_G); else if (*menu_test == 'P') menu_captured(1 + SDL_CONTROLLER_BUTTON_Y);
+            if (*menu_test == 'J') pretend = 1; else if (*menu_test >= 'x' && *menu_test <= 'z') { int W, H; SDL_GL_GetDrawableSize(win, &W, &H); menu_mouse(MENU_MOUSE_MOVE, (float)W / 2 + (float)(*menu_test - 'y') * 424 * (float)H / 960, (float)H * 0.9f); } else if (*menu_test == 'K') menu_captured(SDL_SCANCODE_G); else if (*menu_test == 'P') menu_captured(1 + SDL_CONTROLLER_BUTTON_Y);
             else if (q && menu_press(1u << (q - names)) == MENU_QUIT) host_exit(0);
             snprintf(name, sizeof name, "m%05u_%02d", frame, n++); draw_menu(name);
         }
@@ -635,6 +653,10 @@ void host_frame(void) {
     if (typing == 1) { input_frame(&in); return; }
     if (SDL_GetWindowFlags(win) & SDL_WINDOW_INPUT_FOCUS) { read_people(&in, SDL_GetKeyboardState(NULL)); memset(tapped, 0, sizeof tapped); }
     if (stop_at) { memset(&in, 0, sizeof in); input_script_add(frame, &in); vpad_update(); read_people(&in, vkeys()); }
+    if (stop_at) for (i = 0; i < npoke; i++) if (poke[i][0] == frame) WR32(G(poke[i][1]), poke[i][2]);
+    if (stop_at) for (i = 0; i < mouse_tests; i++) if (mouse_test[i][0] == (int)frame) main_menu_mouse(mouse_test[i][3], mouse_test[i][1], mouse_test[i][2]);
+    if (click && --click < 3) input_set(&in, KEY(0x1c));
+    if (setting[S_FULLSCREEN] && !input_at_main_menu() && SDL_ShowCursor(SDL_QUERY)) SDL_ShowCursor(0);
     input_frame(&in);
 }
 
@@ -693,6 +715,8 @@ int main(int argc, char **argv) {
         else if (!strcmp(argv[i], "--saves") && i + 1 < argc) snprintf(save_dir, sizeof save_dir, "%s", argv[++i]);
         else if (!strcmp(argv[i], "--test") && i + 1 < argc) stop_at = (unsigned)atoi(argv[++i]);          /* scripted run of N frames */
         else if (!strcmp(argv[i], "--shots") && i + 1 < argc) shot_dir = argv[++i];
+        else if (npoke < 8 && sscanf(argv[i], "poke:%u:%x:%u", &poke[npoke][0], &poke[npoke][1], &poke[npoke][2]) == 3) npoke++;
+        else if (mouse_tests < 8 && sscanf(argv[i], "mouse:%d:%d:%d:%d", &mouse_test[mouse_tests][0], &mouse_test[mouse_tests][1], &mouse_test[mouse_tests][2], &mouse_test[mouse_tests][3]) == 4) mouse_tests++;
         else if (!strncmp(argv[i], "menu:", 5) && strchr(argv[i] + 5, ':')) { menu_test_at = (unsigned)atoi(argv[i] + 5); menu_test = strchr(argv[i] + 5, ':') + 1; }
         else if (!vpad_script(argv[i])) input_script(argv[i]);
     }

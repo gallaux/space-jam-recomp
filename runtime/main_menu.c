@@ -87,7 +87,7 @@ int main_menu_frame(uint32_t *to) {
     return 1 + all;
 }
 int main_menu_picture(uint32_t *out) {
-    static uint8_t want[64000]; const uint8_t *v = M + VGA_BASE; SpriteSeen s; int l, i, x, y, best = -1, most = 0, n, c, all[3] = {1, 1, 1}, now[3] = {0}, on, full, dark = 0, seen = 0; const uint32_t *back = enhance_use[0] ? console : NULL; SpriteSeen a = {0}, b = {0};
+    static uint8_t want[64000]; const uint8_t *v = M + VGA_BASE; SpriteSeen s; int l, i, x, y, best = -1, most = 0, n, c, all[3] = {1, 1, 1}, now[3] = {0}, on, full, dark = 0, seen = 0; const uint32_t *back = enhance_use[0] ? console : NULL; const uint8_t *bulb; SpriteSeen a = {0}, b = {0};
     if (!have_bmp) return 0;
     for (l = 0; l < 2; l++) { int title = 0, middle = 0; for (i = 0; sprites_seen_at(l, i, &s); i++) { title |= s.set == HELPER && s.frame == 0; middle |= s.set == BUTTONS && (s.frame == 14 || s.frame == 15); }
         if (!title || !middle) continue;
@@ -103,6 +103,8 @@ int main_menu_picture(uint32_t *out) {
         if (s.set == BUTTONS && s.frame < 18) { if (s.frame & 1) dark |= 1 << (s.frame - 12); else dark &= ~(2 << (s.frame - 12));     /* the one chosen comes over its darker words */
             if (s.frame == 14) { a = s; seen |= 1; } else if (s.frame == 16) { b = s; seen |= 2; } }
     }
+    if (back && sprites_picture("mb", 4, &x, &y, &bulb)) for (i = 0; sprites_seen_at(best, i, &s); i++) if (s.set == BUTTONS && s.frame > 18)      /* the bulbs the finger lights: the PlayStation's menu has none */
+        for (y = 0; y < s.h; y++) for (x = 0; x < s.w; x++) if (s.px[y * s.w + x] && s.x + x >= 0 && s.x + x < 320 && s.y + y >= 0 && s.y + y < 200) want[(s.y + y) * 320 + s.x + x] = s.px[y * s.w + x];
     on = !(dark >> 5 & 1) ? 0 : !(dark >> 3 & 1) ? 1 : !(dark >> 1 & 1) ? 2 : -1;
     enhance_what = "main menu"; full = 0;
     if (back) {

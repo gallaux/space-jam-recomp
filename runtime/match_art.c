@@ -153,7 +153,10 @@ static void place(uint32_t *to, const uint8_t *s, int w, int h, const uint8_t *p
 void art_front(uint32_t e, int x, int y, uint32_t from) {
     static const uint32_t list[] = {0x138ef0u, 0x138ee4u, 0x138ee8u, 0x138ee0u, 0x138eecu}; int kind = -1, frame, w, h, dx, dy, a = 0, b = 0; const uint8_t *s, *pal;
     switch (from) { case 0x29650: kind = BOARD; break; case 0x292e0: kind = LEFT_GUN; break; case 0x2939c: kind = RIGHT_GUN; break; case 0x29337: case 0x2935c: case 0x293e7: case 0x29410: kind = GUN_NUMBERS; break; case 0x298aa: kind = SIGNS; break; default: if (from < 0x29650 || from > 0x297e4) return; }
-    if (kind == SIGNS) sign_there = 0;
+    if (kind == SIGNS) {                            /* the game draws one over and over, thousands of times a second, while it waits */
+        static int was, was_x, was_y; int now = entry(list[SIGNS], e); if (sign_there && now == was && x == was_x && y == was_y) return;
+        was = now; was_x = x; was_y = y; sign_there = 0;
+    }
     if (kind < 0) { any = 1; covers(e, x, y, is_plain); return; }
     frame = kind == BOARD ? 0 : entry(list[kind], e); s = frame < 0 ? NULL : sprites_twin(FRONT, kind, frame, &w, &h, &dx, &dy, &pal);
     if (!s) { any = 1; covers(e, x, y, is_plain); return; }

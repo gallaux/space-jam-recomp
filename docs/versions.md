@@ -24,7 +24,7 @@ The three games share their artwork and recordings. What differs is what each co
 | Loading screen before a match | **PlayStation** | DOS is black for three seconds. 2.5 here, or none: F1 > Display > Loading screen |
 | Mice in the menus | **DOS** | Chosen by eye |
 | Shoot Out, most full screens | **Saturn** (or PlayStation) | 15-bit colour, 240 lines |
-| Music | **Saturn** | Stereo CD audio; mono on DOS. DOS repeats 2.5 seconds in the menus: a whole song is played there instead, F1 > Sound > Menu music |
+| Music | **Saturn** | Stereo CD audio; mono on DOS. The menus repeat 2.5 seconds, as in 1996; F1 > Sound > Menu music plays a whole song there instead |
 | Match crowd, drums | **PlayStation** | Crowd: 10.2 seconds, 2.5 on DOS. Drums: the same 4.6 seconds, clearer. No version has a song in matches |
 | Match volumes | **PlayStation**'s | Crowd and drums 15.6 dB below the effects, commentary 3.2. DOS plays all but the drums equally loud |
 | Commentary | **Saturn** | Uncompressed CD audio; 22 kHz on DOS, 4-bit on PlayStation. DOS fills the few lines Saturn lacks |
@@ -61,7 +61,7 @@ Space Jam's players are these sprites, redrawn with new shirts: the same size (B
 against 14 to 16, and the same list of moves in another order. Most of the 65 moves match one to one. The rest are dunks, steals and
 hanging on the rim, drawn differently; each player's two special dunks stand for each other. Running has 8 pictures instead of 12.
 
-The special dunks have no props there, except Sam's gun in his second one. `prop_sound` in `runtime/overrides.c` lists the sounds left out.
+The special dunks are put together from all of a player's pictures there: Taz has his tornado and Wile E. a rocket, but Bugs has no carrot and Wile E. no springs or parachute. `prop_sound` in `runtime/overrides.c` lists the sounds left out.
 
 Left out: Marvin, who would need a place on the team.
 

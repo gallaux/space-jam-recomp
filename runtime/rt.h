@@ -112,6 +112,7 @@ int game_option(int o);                             /* -1 = not known yet */
 void game_option_set(int o, int v);
 void dos_save_file(const char *name, const void *data, size_t n);
 void sound_music_volume(int before, int now);
+extern int main_menu_point, main_menu_at;           /* its buttons, by mouse: Play Game, Online Play, Intergalactic Tournament, Options */
 extern int options_wanted;                          /* "Options" was chosen on the main menu */
 extern int minigame_wanted, minigame_online;         /* now; as the first game of an online match (0 = a match) */
 extern int16_t minigame_people[2];                  /* who plays, 1 to 4, of a team with several people */

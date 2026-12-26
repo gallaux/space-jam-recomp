@@ -6,7 +6,7 @@
 #include "net.h"
 #include "rt.h"
 
-int setting[NSETTING] = {[S_PADS] = 1}, key_bind[NKEYS][NACT], pad_bind[4][NBTN];
+int setting[NSETTING] = {[S_PADS] = 1, [S_SONG] = 5}, key_bind[NKEYS][NACT], pad_bind[4][NBTN];
 static char file[800];
 
 static const char *const filters[] = {"None", "CRT Geom", "CRT Lottes", "CRT Royale", "CRT Guest", "CRT Light", "Scanlines", "Scanlines (strong)",
@@ -47,7 +47,7 @@ const Feature feature[NSETTING] = {
     {P_DISPLAY, "Player outlines", "A dark line around the players in matches, as on PlayStation.", outlines},
     {P_DISPLAY, "Space Race rocket", "Fly another ship, from the PlayStation disc. From the next race on.", ships},
     {P_DISPLAY, "Space Race car", "Fly another ship, from the PlayStation disc. From the next race on.", ships},
-    {P_SOUND, "Menu music", "A whole song in the menus and on the player selection.", songs},
+    {P_SOUND, "Menu music", "What plays in the menus. The player selection keeps its short loop.", songs},
     {P_DISPLAY, "Loading screen", "2.5 seconds before a match. Off: it starts at once. Online, the host's choice.", on_off},
     {P_DISPLAY, "B-Ball costumes", "Seven players as on the SNES, in matches. Needs Looney Tunes B-Ball.", NULL},
     {P_CHEATS, "Big Tune Squad", "Giant toons.", NULL}, {P_CHEATS, "Little Tune Squad", "Tiny toons.", NULL}, {P_CHEATS, "Big Monstars", "Giant Monstars.", NULL}, {P_CHEATS, "Little Monstars", "Tiny Monstars.", NULL},

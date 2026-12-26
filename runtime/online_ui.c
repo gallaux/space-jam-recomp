@@ -208,8 +208,11 @@ static void online_play(void) {
 void F_0001e7b0(void) { online_play(); R(0) = 0; RET(0); }
 void F_0004af3c(void) { R(0) = 0; RET(0); }         /* never reached: see below */
 /* int main_menu_input(short *at): 1 = chosen. The fourth, once Network Play, opens our menu, and the main menu stays. */
+int main_menu_point = -1, main_menu_at;             /* the button the mouse has just gone to; the one lit. Never online: the others do not see the mouse */
 void F_0001d53c(void) {
-    uint32_t at = R(0), v, back; int d, who = 0; Cpu keep; F_0001d53c_orig(); if ((int16_t)R(0) != 1 || RD16(at) != 3 || RD32(G(0x13888cu))) return;
+    uint32_t at = R(0), v, back; int d, who = 0; Cpu keep;
+    if (main_menu_point >= 0 && !net_on()) WR16(at, main_menu_point);
+    main_menu_point = -1; F_0001d53c_orig(); main_menu_at = (int16_t)RD16(at); if ((int16_t)R(0) != 1 || RD16(at) != 3 || RD32(G(0x13888cu))) return;
     keep = cpu; back = last_ret;
     for (d = 1; d <= 7 && !who; d++) if (d != 5) { R(0) = (uint32_t)d; FN(F_000187b6, 0x229c4); v = R(0); if (v & (d <= 4 ? 0x40u : 0x70u)) who = d; }
     cpu = keep; last_ret = back; R(0) = 0; if (!sound_quiet && (!net_on() || (who && net_player_here(who - 1)))) options_wanted = 1;

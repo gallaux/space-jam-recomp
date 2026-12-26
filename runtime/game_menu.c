@@ -191,6 +191,18 @@ static int wrapped(float x, float y, float w, float size, float step, int most, 
 static void box(float x, float y, float w, float h, const float *c, float a) {
     int i, j, x1 = (int)(X0 + (x + w) * U), y1 = (int)(Y0 + (y + h) * U); for (j = (int)(Y0 + y * U); j < y1; j++) for (i = (int)(X0 + x * U); i < x1; i++) blend(i, j, c, a);
 }
+/* a button of a controller, its left and middle at x, y: round, longer for a word */
+static float button_w(const char *s) { float w = text_w(s, 13) + 18; return w < 30 ? 30 : w; }
+static void pad_button(float x, float y, const char *s, const float *c) {
+    static const float rim[3] = {14, 8, 14}; static const Ink white = {{255, 255, 255}, {236, 232, 240}, 70}; float w = button_w(s), r = 15; int i, j;
+    for (j = (int)(Y0 + (y - r - 3) * U); j <= (int)(Y0 + (y + r + 5) * U); j++) for (i = (int)(X0 + (x - 3) * U); i <= (int)(X0 + (x + w + 3) * U); i++) {
+        float u = ((float)i + 0.5f - X0) / U - x, v = ((float)j + 0.5f - Y0) / U - y, m = u < r ? u - r : u > w - r ? u - w + r : 0, d = sqrtf(m * m + v * v), e = sqrtf(m * m + (v - 2) * (v - 2)), l = 1.12f - v / r * 0.3f, k[3]; int n;
+        if (d < r - 4 && v < -3) l += 0.22f;
+        for (n = 0; n < 3; n++) { k[n] = c[n] * l; if (k[n] > 255) k[n] = 255; }
+        blend(i, j, rim, (r + 1.5f - e) * U * 0.6f); blend(i, j, rim, (r + 0.5f - d) * U); blend(i, j, k, (r - 1.5f - d) * U);
+    }
+    text_mid(x + w / 2, y + 6.5f, 13, &white, s);
+}
 static float cubic(float t) { t = fabsf(t); return t < 1 ? 1.5f * t * t * t - 2.5f * t * t + 1 : t < 2 ? -0.5f * t * t * t + 2.5f * t * t - 4 * t + 2 : 0; }
 static void smooth(const uint8_t *p, int n, int w, int h, float u, float v, float *o) {     /* n channels, at u, v */
     int i = (int)floorf(u -= 0.5f), j = (int)floorf(v -= 0.5f), a, b, c; for (c = 0; c < 4; c++) o[c] = 0;
@@ -211,7 +223,7 @@ const uint32_t *menu_board(int w, int h, int *x, int *y, int *bw, int *bh) {    
     for (i = 0; i < 320 * 240; i++) px[i] = 0xff000000u | (uint32_t)board[i * 3] << 16 | (uint32_t)board[i * 3 + 1] << 8 | board[i * 3 + 2];
     *bw = (int)(1280 * U + 0.5f); *bh = (int)(960 * U + 0.5f); *x = (int)X0; *y = (int)Y0; return px;
 }
-static void television(void) {                      /* the television over the darkened game */
+static void television(void) {                      /* the television, and black beside it */
     static uint32_t *tv; static int tw, th; static const uint32_t *of_; int w = (int)(1280 * U + 0.5f), h = (int)(960 * U + 0.5f), x, y, x0 = (int)X0, y0 = (int)Y0;
     if (tw != w || th != h || shown_ || of_) {
         of_ = shown_; free(tv); tv = malloc(sizeof *tv * (size_t)(w * h)); tw = w; th = h; if (!tv) { tw = 0; return; }
@@ -234,7 +246,7 @@ static void television(void) {                      /* the television over the d
             tv[y * w + x] = 0xff000000u | (uint32_t)c[2] << 16 | (uint32_t)c[1] << 8 | (uint32_t)c[0];
         }
     }
-    for (y = 0; y < out_h; y++) for (x = 0; x < out_w; x++) { uint32_t *o = out + y * out_w + x; if (x >= x0 && x < x0 + w && y >= y0 && y < y0 + h) *o = tv[(y - y0) * w + x - x0]; else *o = 0xff000000u | (*o >> 1 & 0x7f7f7f); }
+    for (y = 0; y < out_h; y++) for (x = 0; x < out_w; x++) { uint32_t *o = out + y * out_w + x; if (x >= x0 && x < x0 + w && y >= y0 && y < y0 + h) *o = tv[(y - y0) * w + x - x0]; else *o = 0xff000000u; }
 }
 static void place(uint32_t *rgba, int w, int h) {
     out = rgba; out_w = w; out_h = h; U = (float)h / 960; if ((float)w / 1280 < U) U = (float)w / 1280; X0 = floorf(((float)w - 1280 * U) / 2); Y0 = floorf(((float)h - 960 * U) / 2); load();
@@ -256,7 +268,7 @@ static const char *const btn_name[NBTN] = {"Pass / steal", "Shoot / jump", "Turb
 static const char *const btn_usual[NBTN] = {"A", "B", "Y or triggers", "X", "Start"};
 static const char *const mini_text[6] = {"Outscore the Monstar. Shoot from the circle for double points.", "Hit the moving targets with the balls.", "Race and shoot your way through space.", "Help Bugs find water in the lockers.", "Zap the essence of the players hiding in the lockers.", "Help Daffy find Mike's uniform, past the dog."};
 static void button_text(char *o, size_t n, int code) {
-    static const char *const names[] = {"A", "B", "X", "Y", "Back", "Guide", "Start", "Left stick click", "Right stick click", "Left shoulder", "Right shoulder", "D-pad up", "D-pad down", "D-pad left", "D-pad right"};
+    static const char *const names[] = {"A", "B", "X", "Y", "Select", "Guide", "Start", "Left stick click", "Right stick click", "Left shoulder", "Right shoulder", "D-pad up", "D-pad down", "D-pad left", "D-pad right"};
     if (code >= BIND_TRIGGER) snprintf(o, n, "%s", code - BIND_TRIGGER == SDL_CONTROLLER_AXIS_TRIGGERLEFT ? "Left trigger" : "Right trigger"); else if (code >= 1 && code <= 15) snprintf(o, n, "%s", names[code - 1]); else snprintf(o, n, "Button %d", code);
 }
 static Row *add(int kind, int n, const char *title, const char *say) { Row *r = &row[rows++]; memset(r, 0, sizeof *r); r->kind = kind; r->n = n; snprintf(r->title, sizeof r->title, "%s", title); r->say = say; return r; }
@@ -270,7 +282,7 @@ static void options_on(int page) { int i, v; for (i = 0; i < NOPTION; i++) if (o
 static void fill(void) {
     int i; rows = 0;
     if (page_now == P_MAIN) {
-        add(R_BACK_TO_GAME, 0, "Back to the game", "F1 opens and closes this menu at any time.");
+        add(R_BACK_TO_GAME, 0, "Back to the game", host_has_pad() ? "F1 or Select opens and closes this menu at any time." : "F1 opens and closes this menu at any time.");
         add(R_PAGE, P_GAME, "Match", "Players, minutes, difficulty."); add(R_PAGE, P_DISPLAY, "Display", "Widescreen, upscaling, old TV filters, full screen."); add(R_PAGE, P_SOUND, "Sound", "Volume, music and commentary."); add(R_PAGE, P_CONTROLS, "Controls", "Keys and controller buttons.");
         add(R_PAGE, P_CHEATS, "Cheats", "The game's own, and its hidden courts."); add(R_PAGE, P_MINI, "Mini-games", "Play one right now.");
         if (net_on()) add(R_LEAVE, 0, "Leave the online game", "The others play on without you.");
@@ -322,7 +334,8 @@ static int choose(void) {
 }
 static int back(void) { host_menu_sound(1); if (page_now == P_MAIN) opened = 0; else go(P_MAIN); return MENU_STAY; }
 int menu_is_open(void) { return opened; }
-void menu_open(void) { opened = 1; page_now = P_MAIN; at[P_MAIN] = 0; waiting = -1; swallow = 1; note[0] = 0; since = SDL_GetTicks(); held_before = 0; fill(); }
+static int hot = -1;                                 /* which of the three buttons the mouse is on */
+void menu_open(void) { opened = 1; page_now = P_MAIN; at[P_MAIN] = 0; waiting = -1; swallow = 1; hot = -1; note[0] = 0; since = SDL_GetTicks(); held_before = 0; fill(); }
 void menu_close(void) { opened = 0; waiting = -1; }
 void menu_note(const char *t) { snprintf(note, sizeof note, "%s", t); }
 static int act(unsigned p) {
@@ -342,6 +355,7 @@ int menu_press(unsigned held) {
 int menu_mouse(int what, float x, float y) {
     if (glass && x >= 0 && y >= 0 && x < (float)glass->W && y < (float)glass->H) { const int16_t *f = glass->from + 2 * ((size_t)y * (size_t)glass->W + (size_t)x); x += (float)f[0] / 16; y += (float)f[1] / 16; }      /* where it is on the bent screen */
     int i; Row *r; if (waiting >= 0) return MENU_STAY;
+    if (what == MENU_MOUSE_MOVE) for (hot = -1, i = 0; i < 3; i++) if (x >= button[i].x && x < button[i].x + button[i].w && y >= button[i].y && y < button[i].y + button[i].h) hot = i;
     if (what == MENU_MOUSE_BACK) return back();
     if (what == MENU_MOUSE_WHEEL_UP) return at[page_now] ? act(MENU_UP) : MENU_STAY;
     if (what == MENU_MOUSE_WHEEL_DOWN) return at[page_now] < rows - 1 ? act(MENU_DOWN) : MENU_STAY;
@@ -391,8 +405,11 @@ void menu_draw(uint32_t *rgba, int w, int h) {
     }
     if (rows > shown) { box(1078, top, 8, step * (float)shown, black, 0.45f); box(1078, top + step * (float)shown * (float)first / (float)rows, 8, step * (float)shown * (float)shown / (float)rows, amber, 0.95f); }
     { const char *say = note[0] ? note : row[at[page_now]].say; float wide = look ? 490 : 800; int n; if (say && *say) { n = wrapped(0, 0, wide, 16, 27, 4, NULL, say); if (look) wrapped(left - 50, 628, wide, 16, 27, 4, &PALE, say); else if (n == 1) text_mid(640, end, 16, &PALE, say); else wrapped(240, end - (lines > 1 ? 0 : 8), wide, 16, 27, 3, &PALE, say); } }
-    { static const struct { float x; const char *a; } b[3] = {{216, "Back"}, {640, NULL}, {1064, "Play"}}; const char *mid = row[at[page_now]].kind == R_SET || row[at[page_now]].kind == R_DEVICE || row[at[page_now]].kind == R_OPTION || row[at[page_now]].kind == R_BIND ? "Change" : "Choose"; static const char *const key[3] = {"Esc or B", "Enter or A", "F1"};
-      for (i = 0; i < 3; i++) { text_mid(b[i].x, cy - 5, 26, &GOLD, b[i].a ? b[i].a : mid); text_mid(b[i].x, cy + 31, 14, &LILAC, key[i]); button[i].x = X0 + (b[i].x - 185) * U; button[i].w = 370 * U; button[i].y = Y0 + (cy - 70) * U; button[i].h = 140 * U; } }
+    { static const struct { float x; const char *a; } b[3] = {{216, "Back"}, {640, NULL}, {1064, "Play"}}; const char *mid = row[at[page_now]].kind == R_SET || row[at[page_now]].kind == R_DEVICE || row[at[page_now]].kind == R_OPTION || row[at[page_now]].kind == R_BIND ? "Change" : "Choose"; static const struct { const char *key, *with, *button; float c[3]; } hint[3] = {{"Esc", " / ", "B", {198, 44, 40}}, {"Enter", " / ", "A", {44, 150, 62}}, {"F1", " or ", "Select", {92, 88, 104}}}; int pad = host_has_pad();
+      for (i = 0; i < 3; i++) { text_mid(b[i].x, cy - 5, 26, i == hot ? &GOLD : &AMBER, b[i].a ? b[i].a : mid);
+        if (!pad) text_mid(b[i].x, cy + 31, 14, &LILAC, hint[i].key);
+        else { char s[20]; float x; snprintf(s, sizeof s, "%s%s", hint[i].key, hint[i].with); x = b[i].x - (text_w(s, 14) + button_w(hint[i].button)) / 2; text(x, cy + 31, 14, &LILAC, s); pad_button(x + text_w(s, 14), cy + 24, hint[i].button, hint[i].c); }
+        button[i].x = X0 + (b[i].x - 185) * U; button[i].w = 370 * U; button[i].y = Y0 + (cy - 70) * U; button[i].h = 140 * U; } }
     layer_done();
     if (look && iw > 8 && ih > 8) {                 /* the middle of the game's picture as it is now, at its real size */
         int x0 = (int)(X0 + 790 * U), y0 = (int)(Y0 + 600 * U), x; box(790 - 5, 600 - 5, 260, 114, steel, 0.9f);
