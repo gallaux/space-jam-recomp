@@ -3,6 +3,7 @@
 #include <string.h>
 #include "costumes.h"
 #include "costumes.inc"
+#include "rt.h"
 #define WHO (int)(sizeof worn / sizeof *worn)
 int costumes_on; static int there;
 static struct { uint8_t pal[768]; int n; const uint8_t **pose, *head; } one[sizeof worn / sizeof *worn];
@@ -25,8 +26,14 @@ void costumes_init(const char *dir) {               /* for each: 16 colours, how
     there = 1; fprintf(stderr, "[better] costumes\n");
 }
 static void cloth(Cloth *c, const uint8_t *p, int who) { c->w = L16(p); c->h = L16(p + 2); c->px = p + 4; c->pal = one[who].pal; }
+/* the game shows this picture for long, and several poses take turns in it: which one now, or -1 */
+static int turns(int who, int frame) {
+    int i; for (i = 0; i < (int)(sizeof turning / sizeof *turning); i++) if (turning[i].who == who && turning[i].frame == frame) return turning[i].first + (int)(clock_now() * 60 / 1000000 / turning[i].every % turning[i].n);
+    return -1;
+}
 int costume_pose(int who, int frame, Cloth *c, int *dx, int *dy) {
-    const Worn *w; if (frame < 0 || frame >= nworn[who]) return 0;
+    const Worn *w; int t; if (frame < 0 || frame >= nworn[who]) return 0;
+    if ((t = turns(who, frame)) >= 0 && turn[t].pose < one[who].n) { cloth(c, one[who].pose[turn[t].pose], who); *dx = turn[t].dx; *dy = turn[t].dy; return 1; }
     w = worn[who] + frame; if (w->pose == -2) { static const uint8_t none[4]; cloth(c, none, who); *dx = *dy = 0; return 1; }      /* out of sight */
     if (w->pose < 0 || w->pose >= one[who].n) return 0;
     cloth(c, one[who].pose[w->pose], who); *dx = w->dx; *dy = w->dy; return 1;
@@ -37,6 +44,7 @@ int costume_head(int face, Cloth *c) {
     cloth(c, one[k].head, k); return 1;
 }
 int costume_ball(int who, int frame, int *x, int *y) {
-    int i; for (i = 0; i < (int)(sizeof held / sizeof *held); i++) if (held[i].who == who && held[i].frame == frame) { *x = held[i].x; *y = held[i].y; return held[i].y == 127 ? 2 : 1; }
+    int i; if ((i = turns(who, frame)) >= 0) { *x = turn[i].x; *y = turn[i].y; return 1; }
+    for (i = 0; i < (int)(sizeof held / sizeof *held); i++) if (held[i].who == who && held[i].frame == frame) { *x = held[i].x; *y = held[i].y; return held[i].y == 127 ? 2 : 1; }
     return 0;
 }
