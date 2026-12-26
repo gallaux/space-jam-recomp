@@ -62,7 +62,8 @@ void F_000189f4(void) {
 /* uint32 read_device(short device): 1-4 pads, 5 joystick, 6 and 7 keyboard halves */
 static int keyboards_now(void);
 void F_000187b6(void) {
-    any_pad = single_player_screen(RD32(R(4)));
+    uint32_t from = RD32(R(4)); any_pad = single_player_screen(from);
+    if (from == G(0x7bcf1u) || (from == G(0x62396u) && (int16_t)RD16(G(0x155b14u)) != 1)) input_back_polled();      /* Select Team, player selection. Not with everybody chosen: it would be the end of a tournament */
     if (any_pad) input_menu_polled();
     {
         int d = (int16_t)W(0), nobody = !any_pad && !input_can_pause() && d >= 6 && d - 6 >= keyboards_now();
