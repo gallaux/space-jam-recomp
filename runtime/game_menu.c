@@ -257,7 +257,7 @@ void overlay_text(uint32_t *rgba, int w, int h, const char *s) {
 }
 
 /* --- what is on each page */
-enum { R_BACK_TO_GAME, R_OPTION, R_PAGE, R_LEAVE, R_QUIT, R_SET, R_DEVICE, R_BIND, R_USUAL, R_MINI };
+enum { R_BACK_TO_GAME, R_OPTION, R_PAGE, R_LEAVE, R_QUIT, R_SET, R_DEVICE, R_BIND, R_USUAL, R_RESET, R_MINI };
 typedef struct { int kind, n; char title[50], value[50]; const char *say; float x, y, w, h; } Row;
 static Row row[24]; static int rows, page_now, at[NPAGE], opened, device, waiting = -1, swallow; static char note[200]; static uint32_t since, held_since, held_step; static unsigned held_before;
 static struct { float x, y, w, h; int what; } button[3];
@@ -277,17 +277,19 @@ static const char *const teams[] = {"2 on 2", "3 on 3", NULL}, *const off_on[] =
 static const struct { int page; const char *title, *text; const char *const *choices; } option[NOPTION] = {
     {P_GAME, "Game type", "Players on each side.", teams}, {P_GAME, "Mini-games", "Between the quarters of a match.", off_on}, {P_GAME, "Minutes", "How long a quarter lasts.", minutes}, {P_GAME, "Goal tending", "A ball on its way down may not be touched.", off_on},
     {P_GAME, "Difficulty", "How good the computer is.", levels}, {P_SOUND, "Announcer", "Talks during matches.", off_on}, {P_SOUND, "Music volume", "Without the sound effects.", tenths}, {P_SOUND, "Effects volume", "Without the music.", tenths}};
+static const uint8_t option_default[NOPTION] = {[GAME_TYPE] = 1, [GAME_MINI] = 1, [GAME_MINUTES] = 3, [GAME_GOALTEND] = 1, [GAME_LEVEL] = 1, [GAME_SPEAKER] = 1, [GAME_MUSIC] = 50, [GAME_SFX] = 127};      /* the game's, when it has no SJ.CFG */
 static int option_now(int o) { int v = game_option(o); return v < 0 ? -1 : o == GAME_MINUTES ? v - 1 : o >= GAME_MUSIC ? (v * 10 + 63) / 127 : v; }
 static void options_on(int page) { int i, v; for (i = 0; i < NOPTION; i++) if (option[i].page == page && (v = option_now(i)) >= 0) snprintf(add(R_OPTION, i, option[i].title, option[i].text)->value, 50, "%s", option[i].choices[v]); }
+static void settings_on(const uint8_t *s, size_t n) { for (; n--; s++) { const Feature *f = &feature[*s]; snprintf(add(R_SET, *s, f->title, f->text)->value, 50, "%s", f->choices ? f->choices[setting[*s]] : setting[*s] ? "On" : "Off"); } }
 static void fill(void) {
     int i; rows = 0;
     if (page_now == P_MAIN) {
-        add(R_BACK_TO_GAME, 0, "Back to the game", host_has_pad() ? "F1 or Select opens and closes this menu at any time." : "F1 opens and closes this menu at any time.");
-        add(R_PAGE, P_GAME, "Match", "Players, minutes, difficulty."); add(R_PAGE, P_DISPLAY, "Display", "Widescreen, upscaling, old TV filters, full screen."); add(R_PAGE, P_SOUND, "Sound", "Volume, music and commentary."); add(R_PAGE, P_CONTROLS, "Controls", "Keys and controller buttons.");
-        add(R_PAGE, P_CHEATS, "Cheats", "The game's own, and its hidden courts."); add(R_PAGE, P_MINI, "Mini-games", "Play one right now.");
+        add(R_BACK_TO_GAME, 0, "Back to the game", host_has_pad() ? "F1 or Select opens and closes this menu." : "F1 opens and closes this menu.");
+        add(R_PAGE, P_GAME, "Match", "Players, minutes, difficulty, loading screen."); add(R_PAGE, P_DISPLAY, "Display", "Full screen, widescreen, old TV filters, upscaling."); add(R_PAGE, P_LOOKS, "Looks", "Costumes, courts, ships, outlines, shadows."); add(R_PAGE, P_VERSIONS, "Versions", "What comes from the PC, PlayStation or Saturn game."); add(R_PAGE, P_SOUND, "Sound", "Volumes, announcer, menu music."); add(R_PAGE, P_CONTROLS, "Controls", "Keys and controller buttons.");
+        add(R_PAGE, P_CHEATS, "Cheats", "The game's own."); add(R_PAGE, P_MINI, "Mini-games", "Play one right now.");
         if (net_on()) add(R_LEAVE, 0, "Leave the online game", "The others play on without you.");
         add(R_QUIT, 0, "Quit Space Jam", "See you next time!");
-    } else if (page_now == P_GAME) { options_on(P_GAME); if (!rows) add(R_BACK_TO_GAME, 0, "Not yet", "The game is still starting.");
+    } else if (page_now == P_GAME) { options_on(P_GAME); if (!rows) add(R_BACK_TO_GAME, 0, "Not yet", "The game is still starting."); { static const uint8_t o[] = {S_LOADING}; settings_on(o, sizeof o); }
     } else if (page_now == P_CONTROLS) {
         static const char *const how = "Choose it, then press the new one. Esc leaves it as it is.";
         snprintf(add(R_DEVICE, 0, "Player", "Left and right: whose controls these are.")->value, 50, "%s", devices[device]);
@@ -297,15 +299,18 @@ static void fill(void) {
             else if (device < NKEYS) snprintf(r->value, sizeof r->value, "%s", SDL_GetScancodeName((SDL_Scancode)(key_bind[device][i] ? key_bind[device][i] : host_key_of(device, i))));
             else if (pad_bind[device - NKEYS][i]) button_text(r->value, sizeof r->value, pad_bind[device - NKEYS][i]); else snprintf(r->value, sizeof r->value, "%s", btn_usual[i]);
         }
-        add(R_USUAL, 0, "Back to the usual ones", "Forget what was changed on this page.");
+        add(R_USUAL, 0, "Reset to defaults", "This player's keys or buttons, as they were at first.");
     } else if (page_now == P_MINI) for (i = 0; i < 6; i++) add(R_MINI, i, minigame_name[i], mini_text[i]);
-    else if (page_now == P_DISPLAY) { static const uint8_t order[] = {S_FULLSCREEN, S_WIDE, S_UPSCALE, S_FILTER, S_PICTURES, S_SHADOWS, S_OUTLINES, S_COSTUMES, S_ROCKET, S_CAR, S_LETTERS, S_PADS, S_LOADING, S_SHAPE, S_SCALING, S_WHOLE, S_VSYNC};
-        for (i = 0; i < (int)sizeof order; i++) { const Feature *f = &feature[order[i]]; snprintf(add(R_SET, order[i], f->title, f->text)->value, 50, "%s", f->choices ? f->choices[setting[order[i]]] : setting[order[i]] ? "On" : "Off"); } }
-    else for (i = 0; i < NSETTING; i++) if (feature[i].page == page_now) snprintf(add(R_SET, i, feature[i].title, feature[i].text)->value, 50, "%s", feature[i].choices ? feature[i].choices[setting[i]] : setting[i] ? "On" : "Off");
-    if (page_now == P_SOUND) options_on(P_SOUND);
+    else if (page_now == P_DISPLAY) { static const uint8_t o[] = {S_FULLSCREEN, S_WIDE, S_FILTER, S_UPSCALE, S_SHAPE, S_SCALING, S_WHOLE, S_VSYNC}; settings_on(o, sizeof o); }
+    else if (page_now == P_LOOKS) { static const uint8_t o[] = {S_COSTUMES, S_CHEAT + CHEAT_COURTS, S_SHIPS, S_OUTLINES, S_SHADOWS}; settings_on(o, sizeof o); }
+    else if (page_now == P_VERSIONS) { static const uint8_t o[] = {S_PICTURES, S_MUSIC, S_SPEECH, S_PADS, S_LETTERS}; settings_on(o, sizeof o); }
+    else if (page_now == P_SOUND) { static const uint8_t o[] = {S_VOLUME}, more[] = {S_SONG}; settings_on(o, sizeof o); options_on(P_SOUND); settings_on(more, sizeof more); }
+    else for (i = S_CHEAT; i < NSETTING; i++) if (feature[i].page == page_now) { uint8_t o = (uint8_t)i; settings_on(&o, 1); }
+    if (row[rows - 1].kind == R_SET || row[rows - 1].kind == R_OPTION) add(R_RESET, 0, "Reset to defaults", "Everything on this page, as it was at first.");
     if (at[page_now] >= rows) at[page_now] = rows - 1;
 }
-static void go(int page) { page_now = page; waiting = -1; note[0] = 0; fill(); }
+static int foot = -1;                                /* which of the three buttons below the arrows are on; -1: on the list */
+static void go(int page) { page_now = page; foot = -1; waiting = -1; note[0] = 0; fill(); }
 static void change(Row *r, int by) {
     int n = 0;
     if (r->kind == R_DEVICE) { device = (device + NKEYS + 4 + by) % (NKEYS + 4); host_menu_sound(0); }
@@ -315,6 +320,14 @@ static void change(Row *r, int by) {
     }
     if (r->kind == R_SET) { if (feature[r->n].choices) while (feature[r->n].choices[n]) n++; else n = 2; setting[r->n] = (setting[r->n] + n + by) % n; host_menu_sound(0); host_apply(r->n); }
     fill();
+}
+static void reset(void) {                           /* what is on this page */
+    int i, theirs = 0; host_menu_sound(1);
+    for (i = 0; i < rows; i++) { int n = row[i].n;
+        if (row[i].kind == R_SET && setting[n] != setting_default[n]) { setting[n] = setting_default[n]; host_apply(n); }
+        if (row[i].kind == R_OPTION && game_option(n) != option_default[n]) { if (net_on()) theirs = 1; else game_option_set(n, option_default[n]); }
+    }
+    snprintf(note, sizeof note, theirs ? "Done. Online, the host's options stay as they are." : "Done.");
 }
 static int choose(void) {
     Row *r = &row[at[page_now]]; int n = r->n;
@@ -326,6 +339,7 @@ static int choose(void) {
     case R_QUIT: return MENU_QUIT;
     case R_BIND: host_menu_sound(1); waiting = n; swallow = 1; break;
     case R_USUAL: host_menu_sound(1); if (device < NKEYS) memset(key_bind[device], 0, sizeof key_bind[0]); else memset(pad_bind[device - NKEYS], 0, sizeof pad_bind[0]); break;
+    case R_RESET: reset(); break;
     case R_MINI:
         if (net_on()) { snprintf(note, sizeof note, "Online, mini-games are under Online Play, on the main menu."); return MENU_STAY; }
         host_menu_sound(1); minigame_wanted = 1 + n; host_to_menu(); opened = 0; break;
@@ -335,12 +349,21 @@ static int choose(void) {
 static int back(void) { host_menu_sound(1); if (page_now == P_MAIN) opened = 0; else go(P_MAIN); return MENU_STAY; }
 int menu_is_open(void) { return opened; }
 static int hot = -1;                                 /* which of the three buttons the mouse is on */
-void menu_open(void) { opened = 1; page_now = P_MAIN; at[P_MAIN] = 0; waiting = -1; swallow = 1; hot = -1; note[0] = 0; since = SDL_GetTicks(); held_before = 0; fill(); }
+void menu_open(void) { opened = 1; page_now = P_MAIN; at[P_MAIN] = 0; waiting = -1; swallow = 1; hot = foot = -1; note[0] = 0; since = SDL_GetTicks(); held_before = 0; fill(); }
 void menu_close(void) { opened = 0; waiting = -1; }
 void menu_note(const char *t) { snprintf(note, sizeof note, "%s", t); }
+/* the sections one after the other, as the first page lists them */
+static int turn_page(int by) { int n = (page_now ? page_now - 1 + by + NPAGE - 1 : by > 0 ? 0 : NPAGE - 2) % (NPAGE - 1) + 1, f = foot; host_menu_sound(1); at[P_MAIN] = n; at[n] = 0; go(n); foot = f; return MENU_STAY; }
+static int press(int b) { return b == 1 ? choose() : b ? turn_page(1) : back(); }
 static int act(unsigned p) {
-    int *a = &at[page_now]; note[0] = 0;
-    if (p & MENU_UP) { *a = (*a + rows - 1) % rows; host_menu_sound(0); } if (p & MENU_DOWN) { *a = (*a + 1) % rows; host_menu_sound(0); }
+    int *a = &at[page_now]; note[0] = 0; hot = -1; if (p & (MENU_NEXT | MENU_LAST)) return turn_page(p & MENU_NEXT ? 1 : -1);
+    if (foot >= 0) {                                /* the list goes on below, and round to its top */
+        if (p & MENU_UP) { foot = -1; *a = rows - 1; host_menu_sound(0); } else if (p & MENU_DOWN) { foot = -1; *a = 0; host_menu_sound(0); }
+        else if (p & (MENU_LEFT | MENU_RIGHT)) { foot = (foot + (p & MENU_LEFT ? 2 : 1)) % 3; host_menu_sound(0); }
+        else if (p & MENU_CONFIRM) return press(foot);
+        return p & MENU_BACK ? back() : MENU_STAY;
+    }
+    if (p & MENU_UP) { if (*a) --*a; else foot = 0; host_menu_sound(0); } else if (p & MENU_DOWN) { if (*a < rows - 1) ++*a; else foot = 0; host_menu_sound(0); }
     if (p & MENU_LEFT) change(&row[*a], -1); if (p & MENU_RIGHT) change(&row[*a], 1);
     if (p & MENU_CONFIRM) return choose();
     return p & MENU_BACK ? back() : MENU_STAY;
@@ -355,13 +378,13 @@ int menu_press(unsigned held) {
 int menu_mouse(int what, float x, float y) {
     if (glass && x >= 0 && y >= 0 && x < (float)glass->W && y < (float)glass->H) { const int16_t *f = glass->from + 2 * ((size_t)y * (size_t)glass->W + (size_t)x); x += (float)f[0] / 16; y += (float)f[1] / 16; }      /* where it is on the bent screen */
     int i; Row *r; if (waiting >= 0) return MENU_STAY;
-    if (what == MENU_MOUSE_MOVE) for (hot = -1, i = 0; i < 3; i++) if (x >= button[i].x && x < button[i].x + button[i].w && y >= button[i].y && y < button[i].y + button[i].h) hot = i;
+    if (what == MENU_MOUSE_MOVE) for (hot = -1, i = 0; i < 3; i++) if (x >= button[i].x && x < button[i].x + button[i].w && y >= button[i].y && y < button[i].y + button[i].h) { hot = i; foot = -1; }
     if (what == MENU_MOUSE_BACK) return back();
-    if (what == MENU_MOUSE_WHEEL_UP) return at[page_now] ? act(MENU_UP) : MENU_STAY;
-    if (what == MENU_MOUSE_WHEEL_DOWN) return at[page_now] < rows - 1 ? act(MENU_DOWN) : MENU_STAY;
-    for (i = 0; i < 3; i++) if (what == MENU_MOUSE_CLICK && x >= button[i].x && x < button[i].x + button[i].w && y >= button[i].y && y < button[i].y + button[i].h) { if (i == 2) { opened = 0; return MENU_STAY; } return i == 1 ? choose() : back(); }
+    if (what == MENU_MOUSE_WHEEL_UP) return foot = -1, at[page_now] ? act(MENU_UP) : MENU_STAY;
+    if (what == MENU_MOUSE_WHEEL_DOWN) return foot = -1, at[page_now] < rows - 1 ? act(MENU_DOWN) : MENU_STAY;
+    for (i = 0; i < 3; i++) if (what == MENU_MOUSE_CLICK && x >= button[i].x && x < button[i].x + button[i].w && y >= button[i].y && y < button[i].y + button[i].h) return press(i);
     for (i = 0; i < rows; i++) if ((r = &row[i])->h > 0 && x >= r->x && x < r->x + r->w && y >= r->y && y < r->y + r->h) {
-        if (at[page_now] != i) { at[page_now] = i; note[0] = 0; host_menu_sound(0); }
+        foot = -1; if (at[page_now] != i) { at[page_now] = i; note[0] = 0; host_menu_sound(0); }
         if (what == MENU_MOUSE_CLICK) { if ((r->kind == R_SET || r->kind == R_DEVICE || r->kind == R_OPTION) && x > r->x + r->w * 0.55f && x < r->x + r->w * 0.8f) { change(r, -1); return MENU_STAY; } return choose(); }
     }
     return MENU_STAY;
@@ -378,14 +401,14 @@ void menu_captured(int code) {
 }
 
 void menu_draw(uint32_t *rgba, int w, int h) {
-    static const char *const title[NPAGE] = {"Options", "Match", "Display", "Sound", "Controls", "Cheats", "Mini-games"}; static const float black[3] = {0, 0, 0}, amber[3] = {214, 140, 30}, steel[3] = {190, 178, 184};
+    static const char *const title[NPAGE] = {"Options", "Match", "Display", "Looks", "Versions", "Sound", "Controls", "Cheats", "Mini-games"}; static const float black[3] = {0, 0, 0}, amber[3] = {214, 140, 30}, steel[3] = {190, 178, 184};
     static uint32_t *game; static int game_n; float left = 292, right = 1056, top = 176, step, size, y, end, cy = board_buttons ? 864 : 885; int lines = 1, i, first = 0, shown, big = page_now == P_MAIN || page_now == P_MINI, iw, ih, look = page_now == P_DISPLAY; uint32_t t = SDL_GetTicks() - since;
     place(rgba, w, h); fill();
     if (game_n < w * h) { free(game); game = malloc(sizeof *game * (size_t)(w * h)); game_n = game ? w * h : 0; if (!game_n) return; }
     memcpy(game, rgba, sizeof *game * (size_t)(w * h)); iw = (int)(250 * U); ih = (int)(104 * U);
     television(); layer = layer_on();
-    shown = big ? 9 : 11; if (shown > rows) shown = rows; step = big ? 412.0f / (float)(rows < 6 ? 6 : rows) : 412.0f / (float)(shown < 7 ? 7 : shown); if (step > 62) step = 62; size = big ? 30 : 21;
-    end = top + step * (float)shown + 52; for (i = 0; i < rows; i++) if (row[i].say && *row[i].say) { int n = wrapped(0, 0, look ? 490 : 800, 16, 27, 4, NULL, row[i].say); if (n > lines) lines = n; }
+    shown = big ? 12 : 11; if (shown > rows) shown = rows; step = big ? 412.0f / (float)(rows < 6 ? 6 : rows) : (look ? 376.0f : 412.0f) / (float)(shown < 7 ? 7 : shown); if (step > 62) step = 62; size = !big ? 21 : step * 0.64f < 30 ? step * 0.64f : 30;
+    end = top + step * (float)shown + 52; for (i = 0; i < rows; i++) if (row[i].say && *row[i].say) { int n = wrapped(0, 0, look ? 440 : 720, 16, 27, 4, NULL, row[i].say); if (n > lines) lines = n; }
     if (!look) { y = 410 - (120 + end + 27 * (float)(lines - 1)) / 2; if (y < 0) y = 0; top += y; end += y; }      /* title, list and explanation in the middle of the glass, which is from 88 to 732 */
     text_mid(640, top - 18, 38, &GOLD, title[page_now]);
     if (rows > shown) { first = at[page_now] - shown / 2; if (first < 0) first = 0; if (first > rows - shown) first = rows - shown; }
@@ -393,9 +416,9 @@ void menu_draw(uint32_t *rgba, int w, int h) {
     for (i = first; i < first + shown; i++) {
         Row *r = &row[i]; int on = i == at[page_now]; const Ink *ink = on ? &GOLD : &AMBER; float fit = size, room = right - left - (r->value[0] ? text_w(r->value, size) + 90 : 0);
         y = top + step * ((float)(i - first) + 0.5f) + size / 2; if (text_w(r->title, fit) > room) fit = fit * room / text_w(r->title, fit);
-        if (big) { text_mid(640, y, size, ink, r->title); if (on) draw_gun(640 - text_w(r->title, size) / 2 - 58 + 5 * sinf((float)SDL_GetTicks() / 160.0f), y - size / 2 + 2, gun_h > gun_w ? 50 : 76); }
+        if (big) { text_mid(640, y, size, ink, r->title); if (on && foot < 0) draw_gun(640 - text_w(r->title, size) / 2 - 58 + 5 * sinf((float)SDL_GetTicks() / 160.0f), y - size / 2 + 2, gun_h > gun_w ? 50 : 76); }
         else {
-            text(left, y, fit, ink, r->title); if (on) draw_gun(left - 40 + 4 * sinf((float)SDL_GetTicks() / 160.0f), y - size / 2 + 1, gun_h > gun_w ? 38 : 54);
+            text(left, y, fit, ink, r->title); if (on && foot < 0) draw_gun(left - 40 + 4 * sinf((float)SDL_GetTicks() / 160.0f), y - size / 2 + 1, gun_h > gun_w ? 38 : 54);
             if (r->value[0]) {
                 float vw = text_w(r->value, size); const Ink *v = r->kind == R_SET && !feature[r->n].choices ? (setting[r->n] ? &LIME : &GREY) : ink;
                 if (r->kind == R_SET || r->kind == R_DEVICE || r->kind == R_OPTION) { if (on) { text(right - vw - 54, y, size, &GOLD, "<"); text(right - 16, y, size, &GOLD, ">"); } text(right - 26 - vw, y, size, v, r->value); } else text(right - vw, y, size, v, r->value);
@@ -404,15 +427,15 @@ void menu_draw(uint32_t *rgba, int w, int h) {
         r->x = X0 + (left - 70) * U; r->w = (right - left + 80) * U; r->y = Y0 + (top + step * (float)(i - first)) * U; r->h = step * U;
     }
     if (rows > shown) { box(1078, top, 8, step * (float)shown, black, 0.45f); box(1078, top + step * (float)shown * (float)first / (float)rows, 8, step * (float)shown * (float)shown / (float)rows, amber, 0.95f); }
-    { const char *say = note[0] ? note : row[at[page_now]].say; float wide = look ? 490 : 800; int n; if (say && *say) { n = wrapped(0, 0, wide, 16, 27, 4, NULL, say); if (look) wrapped(left - 50, 628, wide, 16, 27, 4, &PALE, say); else if (n == 1) text_mid(640, end, 16, &PALE, say); else wrapped(240, end - (lines > 1 ? 0 : 8), wide, 16, 27, 3, &PALE, say); } }
-    { static const struct { float x; const char *a; } b[3] = {{216, "Back"}, {640, NULL}, {1064, "Play"}}; const char *mid = row[at[page_now]].kind == R_SET || row[at[page_now]].kind == R_DEVICE || row[at[page_now]].kind == R_OPTION || row[at[page_now]].kind == R_BIND ? "Change" : "Choose"; static const struct { const char *key, *with, *button; float c[3]; } hint[3] = {{"Esc", " / ", "B", {198, 44, 40}}, {"Enter", " / ", "A", {44, 150, 62}}, {"F1", " or ", "Select", {92, 88, 104}}}; int pad = host_has_pad();
-      for (i = 0; i < 3; i++) { text_mid(b[i].x, cy - 5, 26, i == hot ? &GOLD : &AMBER, b[i].a ? b[i].a : mid);
+    { const char *say = note[0] ? note : row[at[page_now]].say; float wide = look ? 440 : 720; int n; if (say && *say) { n = wrapped(0, 0, wide, 16, 27, 4, NULL, say); if (look) wrapped(left, 594, wide, 16, 27, 4, &PALE, say); else if (n == 1) text_mid(640, end, 16, &PALE, say); else wrapped(280, end - (lines > 1 ? 0 : 8), wide, 16, 27, 3, &PALE, say); } }
+    { static const struct { float x; const char *a; } b[3] = {{216, "Back"}, {640, NULL}, {1064, "Next"}}; const char *mid = row[at[page_now]].kind == R_SET || row[at[page_now]].kind == R_DEVICE || row[at[page_now]].kind == R_OPTION || row[at[page_now]].kind == R_BIND ? "Change" : "Choose"; static const struct { const char *key, *with, *button; float c[3]; } hint[3] = {{"Esc", " / ", "B", {198, 44, 40}}, {"Enter", " / ", "A", {44, 150, 62}}, {"Tab", " / ", "RB", {92, 88, 104}}}; int pad = host_has_pad();
+      for (i = 0; i < 3; i++) { text_mid(b[i].x, cy - 5, 26, i == hot || i == foot ? &GOLD : &AMBER, b[i].a ? b[i].a : mid); if (i == foot) draw_gun(b[i].x - text_w(b[i].a ? b[i].a : mid, 26) / 2 - 34 + 4 * sinf((float)SDL_GetTicks() / 160.0f), cy - 17, gun_h > gun_w ? 38 : 54);
         if (!pad) text_mid(b[i].x, cy + 31, 14, &LILAC, hint[i].key);
         else { char s[20]; float x; snprintf(s, sizeof s, "%s%s", hint[i].key, hint[i].with); x = b[i].x - (text_w(s, 14) + button_w(hint[i].button)) / 2; text(x, cy + 31, 14, &LILAC, s); pad_button(x + text_w(s, 14), cy + 24, hint[i].button, hint[i].c); }
         button[i].x = X0 + (b[i].x - 185) * U; button[i].w = 370 * U; button[i].y = Y0 + (cy - 70) * U; button[i].h = 140 * U; } }
     layer_done();
     if (look && iw > 8 && ih > 8) {                 /* the middle of the game's picture as it is now, at its real size */
-        int x0 = (int)(X0 + 790 * U), y0 = (int)(Y0 + 600 * U), x; box(790 - 5, 600 - 5, 260, 114, steel, 0.9f);
+        int x0 = (int)(X0 + 760 * U), y0 = (int)(Y0 + 568 * U), x; box(760 - 5, 568 - 5, 260, 114, steel, 0.9f);
         for (i = 0; i < ih; i++) for (x = 0; x < iw; x++) { int sy = (h - ih) / 2 + i, sx = (w - iw) / 2 + x; if (x0 + x < w && y0 + i < h && sx >= 0 && sy >= 0) rgba[(y0 + i) * w + x0 + x] = game[sy * w + sx]; }
     }
     if (t < 160 && !menu_still) for (i = 0; i < w * h; i++) { uint32_t a = t * 256 / 160, g = game[i], c = rgba[i]; rgba[i] = 0xff000000u | (((c & 0xff00ff) * a + (g & 0xff00ff) * (256 - a)) >> 8 & 0xff00ff) | (((c & 0xff00) * a + (g & 0xff00) * (256 - a)) >> 8 & 0xff00); }

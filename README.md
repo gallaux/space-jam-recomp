@@ -76,7 +76,7 @@ Main menu > **Online Play**. Two to four people on two to four computers, one or
 
 ![Bugs and Sylvester without and with costumes](docs/images/costumes.jpg)
 
-F1 > Display > B-Ball costumes. Bugs, Daffy, Elmer, Wile E. Coyote, Taz, Sam and Sylvester then play their matches as they were in
+F1 > Looks > B-Ball costumes. Bugs, Daffy, Elmer, Wile E. Coyote, Taz, Sam and Sylvester then play their matches as they were in
 *Looney Tunes B-Ball* (USA version needed). Looks only: they play the same. The sounds of props they don't have there, such as Wile E.'s springs, are left out.
 
 ## Fixed in the original

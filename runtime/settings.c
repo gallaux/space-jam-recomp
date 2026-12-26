@@ -6,7 +6,9 @@
 #include "net.h"
 #include "rt.h"
 
-int setting[NSETTING] = {[S_PADS] = 1, [S_SONG] = 5}, key_bind[NKEYS][NACT], pad_bind[4][NBTN];
+#define DEFAULTS {[S_PADS] = 1, [S_SONG] = 5}
+const int setting_default[NSETTING] = DEFAULTS;
+int setting[NSETTING] = DEFAULTS, key_bind[NKEYS][NACT], pad_bind[4][NBTN];
 static char file[800];
 
 static const char *const filters[] = {"None", "CRT Geom", "CRT Lottes", "CRT Royale", "CRT Guest", "CRT Light", "Scanlines", "Scanlines (strong)",
@@ -26,7 +28,6 @@ static const char *const shown[] = {"PC", "PlayStation", "Saturn", NULL};
 static const char *const lettering[] = {"PC", "PlayStation", NULL};
 static const char *const outlines[] = {"Off", "Solid", "Soft", NULL};
 static const char *const shadows[] = {"See-through", "Solid", NULL};
-static const char *const ships[] = {"As it is", "Jet", "Space shuttle", "Submarine", "Propeller plane", "Bomber", "Airship", "Pickup", "Surprise me", NULL};
 static const char *const courts[] = {"Off", "Any", "Any, or the usual", "Carrot field", "Night dock", "Moon", "Western town", "Water", "Desert", "City street", NULL};      /* game.c */
 const Feature feature[NSETTING] = {
     {P_DISPLAY, "Filter", "The look of an old TV. Royale is the finest and the slowest, Light the fastest.", filters},
@@ -35,27 +36,26 @@ const Feature feature[NSETTING] = {
     {P_DISPLAY, "Whole-number size", "Every line equally tall, with a border around the picture.", NULL},
     {P_DISPLAY, "Full screen", "Also F11 or Alt + Enter.", NULL},
     {P_DISPLAY, "V-sync", "No tearing, but a little more delay.", NULL},
-    {P_DISPLAY, "Pictures and videos", "Best available: from your Saturn and PlayStation discs.", best},
-    {P_SOUND, "Music", "Best available: stereo music from the Saturn disc.", best},
-    {P_SOUND, "Commentary", "Best available: CD-quality lines from the Saturn disc.", best},
+    {P_VERSIONS, "Pictures and videos", "Best available: from your Saturn and PlayStation discs.", best},
+    {P_VERSIONS, "Music", "Best available: stereo music from the Saturn disc.", best},
+    {P_VERSIONS, "Commentary", "Best available: CD-quality lines from the Saturn disc.", best},
     {P_SOUND, "Volume", "The whole game.", volumes},
-    {P_DISPLAY, "Controllers shown", "The controllers on Select Team. Without their disc, the PC ones.", shown},
+    {P_VERSIONS, "Controllers shown", "The controllers on Select Team. Without their disc, the PC ones.", shown},
     {P_DISPLAY, "Widescreen", "Shows more of the court in matches.", on_off},
     {P_DISPLAY, "Upscaling", "Redraws the small picture with smooth outlines. A filter replaces it.", upscales},
-    {P_DISPLAY, "Menu lettering", "The words of the main menu and options. PlayStation needs that disc.", lettering},
-    {P_DISPLAY, "Shadows", "Under Marvin, and under the players when you choose them.", shadows},
-    {P_DISPLAY, "Player outlines", "A dark line around the players in matches, as on PlayStation.", outlines},
-    {P_DISPLAY, "Space Race rocket", "Fly another ship, from the PlayStation disc. From the next race on.", ships},
-    {P_DISPLAY, "Space Race car", "Fly another ship, from the PlayStation disc. From the next race on.", ships},
+    {P_VERSIONS, "Menu lettering", "The words of the main menu and options. PlayStation needs that disc.", lettering},
+    {P_LOOKS, "Shadows", "Under Marvin, and under the players when you choose them.", shadows},
+    {P_LOOKS, "Player outlines", "A dark line around the players in matches, as on PlayStation.", outlines},
+    {P_LOOKS, "Extra ships", "Space Race: two of the PlayStation disc's seven, others each time. Off: the rocket and the car.", on_off},
     {P_SOUND, "Menu music", "What plays in the menus. The player selection keeps its short loop.", songs},
-    {P_DISPLAY, "Loading screen", "2.5 seconds before a match. Off: it starts at once. Online, the host's choice.", on_off},
-    {P_DISPLAY, "B-Ball costumes", "Seven players as on the SNES, in matches. Needs Looney Tunes B-Ball.", NULL},
+    {P_GAME, "Loading screen", "2.5 seconds before a match. Off: it starts at once. Online, the host's choice.", on_off},
+    {P_LOOKS, "B-Ball costumes", "Seven players as on the SNES, in matches. Needs Looney Tunes B-Ball.", NULL},
     {P_CHEATS, "Big Tune Squad", "Giant toons.", NULL}, {P_CHEATS, "Little Tune Squad", "Tiny toons.", NULL}, {P_CHEATS, "Big Monstars", "Giant Monstars.", NULL}, {P_CHEATS, "Little Monstars", "Tiny Monstars.", NULL},
     {P_CHEATS, "Always make the shot", "Every shot goes in.", NULL}, {P_CHEATS, "Always dunk", "Shots become dunks.", NULL}, {P_CHEATS, "Fadeaways", "Shots are taken leaning back.", NULL}, {P_CHEATS, "Super push", "Stronger pushes.", NULL},
     {P_CHEATS, "Super jump", "Higher jumps.", NULL}, {P_CHEATS, "Endless turbo", "Turbo never runs out.", NULL}, {P_CHEATS, "Turbo fly", "Turbo in the air.", NULL}, {P_CHEATS, "Low gravity", "Everything falls more slowly.", NULL},
-    {P_CHEATS, "Fast game", "Everything goes faster.", NULL}, {P_CHEATS, "No shot clock", "Take all the time you want.", NULL}, {P_CHEATS, "No inbounds", "No throw-in after a basket.", NULL}, {P_CHEATS, "Hidden courts", "From the next match on. Any: a different one each time.", courts}, {P_CHEATS, "No AI", "The computer players stand still.", NULL},
+    {P_CHEATS, "Fast game", "Everything goes faster.", NULL}, {P_CHEATS, "No shot clock", "Take all the time you want.", NULL}, {P_CHEATS, "No inbounds", "No throw-in after a basket.", NULL}, {P_LOOKS, "Hidden courts", "From the next match on. Any: a different one each time.", courts}, {P_CHEATS, "No AI", "The computer players stand still.", NULL},
 };
-static const char *const ini_name[NSETTING] = {"filter", "scaling", "shape", "whole_size", "fullscreen", "vsync", "pictures", "music", "commentary", "volume", "controllers", "widescreen", "upscaler", "lettering", "shadows", "outlines", "race_rocket", "race_car", "menu_music", "loading_screen", "bball_costumes",
+static const char *const ini_name[NSETTING] = {"filter", "scaling", "shape", "whole_size", "fullscreen", "vsync", "pictures", "music", "commentary", "volume", "controllers", "widescreen", "upscaler", "lettering", "shadows", "outlines", "race_ships", "menu_music", "loading_screen", "bball_costumes",
     "big_toons", "little_toons", "big_monstars", "little_monstars", "alwaysmakeshot", "alwaysdunk", "fadeaways", "superpush", "superjump", "endlessturbo", "turbofly", "lowgrav", "fastgame", "noshotclock", "noinbounds", "courts", "noai"};
 static int choices(int s) { int n = 0; if (!feature[s].choices) return 2; while (feature[s].choices[n]) n++; return n; }
 

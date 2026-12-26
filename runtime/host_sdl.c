@@ -342,7 +342,7 @@ void host_apply(int s) {
     else if (s == S_SHADOWS) shadows_solid = setting[s];
     else if (s == S_OUTLINES) outlines_on = setting[s];
     else if (s == S_COSTUMES) costumes_on = setting[s];
-    else if (s == S_ROCKET || s == S_CAR) race_ship[s - S_ROCKET] = setting[s];
+    else if (s == S_SHIPS) race_ship[0] = race_ship[1] = setting[s] ? 0 : 8;
     else if (s == S_LOADING) cheats = (cheats & ~(1u << 24)) | (uint32_t)(setting[s] != 0) << 24;
     else if (s == S_SONG) menu_song = setting[s];
     else if (s == S_WIDE) wide_on = !setting[s];
@@ -463,6 +463,7 @@ static unsigned menu_held(void) {
     if (k[SDL_SCANCODE_UP]) v |= MENU_UP; if (k[SDL_SCANCODE_DOWN]) v |= MENU_DOWN; if (k[SDL_SCANCODE_LEFT]) v |= MENU_LEFT; if (k[SDL_SCANCODE_RIGHT]) v |= MENU_RIGHT;
     if ((k[SDL_SCANCODE_RETURN] && !(SDL_GetModState() & KMOD_ALT)) || k[SDL_SCANCODE_SPACE] || k[SDL_SCANCODE_KP_ENTER]) v |= MENU_CONFIRM;
     if (k[SDL_SCANCODE_BACKSPACE] || k[SDL_SCANCODE_ESCAPE]) v |= MENU_BACK;
+    if (k[SDL_SCANCODE_TAB] && !(SDL_GetModState() & KMOD_ALT)) v |= SDL_GetModState() & KMOD_SHIFT ? MENU_LAST : MENU_NEXT;
     for (i = 0; i < NPAD; i++) if (pad[i]) {
         SDL_GameController *c = pad[i]; int x = SDL_GameControllerGetAxis(c, SDL_CONTROLLER_AXIS_LEFTX), y = SDL_GameControllerGetAxis(c, SDL_CONTROLLER_AXIS_LEFTY);
         if (SDL_GameControllerGetButton(c, SDL_CONTROLLER_BUTTON_DPAD_UP) || y < -16384) v |= MENU_UP;
@@ -471,6 +472,8 @@ static unsigned menu_held(void) {
         if (SDL_GameControllerGetButton(c, SDL_CONTROLLER_BUTTON_DPAD_RIGHT) || x > 16384) v |= MENU_RIGHT;
         if (SDL_GameControllerGetButton(c, SDL_CONTROLLER_BUTTON_A)) v |= MENU_CONFIRM;
         if (SDL_GameControllerGetButton(c, SDL_CONTROLLER_BUTTON_B)) v |= MENU_BACK;
+        if (SDL_GameControllerGetButton(c, SDL_CONTROLLER_BUTTON_RIGHTSHOULDER)) v |= MENU_NEXT;
+        if (SDL_GameControllerGetButton(c, SDL_CONTROLLER_BUTTON_LEFTSHOULDER)) v |= MENU_LAST;
     }
     return v;
 }
@@ -543,10 +546,10 @@ static void menu_loop(void) {
     want_menu = 0;
     if (dev && !net_on() && !input_at_main_menu()) SDL_PauseAudioDevice(dev, 1);
     SDL_ShowCursor(1); menu_open();
-    if (menu_test) { menu_still = 1;                                   /* tests: "menu:FRAME:UDLRCB...", K = the key G is pressed, P = button Y, J = a controller is there, x y z = the mouse on a button below */
+    if (menu_test) { menu_still = 1;                                   /* tests: "menu:FRAME:UDLRCBNV...", N = next section, V = the one before, K = the key G is pressed, P = button Y, J = a controller is there, x y z = the mouse on a button below */
         char name[40]; int n = 0;
         for (; *menu_test && menu_is_open(); menu_test++) {
-            static const char names[] = "UDLRCB"; const char *q = strchr(names, *menu_test);
+            static const char names[] = "UDLRCBNV"; const char *q = strchr(names, *menu_test);
             menu_press(0);
             if (*menu_test == 'J') pretend = 1; else if (*menu_test >= 'x' && *menu_test <= 'z') { int W, H; SDL_GL_GetDrawableSize(win, &W, &H); menu_mouse(MENU_MOUSE_MOVE, (float)W / 2 + (float)(*menu_test - 'y') * 424 * (float)H / 960, (float)H * 0.9f); } else if (*menu_test == 'K') menu_captured(SDL_SCANCODE_G); else if (*menu_test == 'P') menu_captured(1 + SDL_CONTROLLER_BUTTON_Y);
             else if (q && menu_press(1u << (q - names)) == MENU_QUIT) host_exit(0);
@@ -742,7 +745,7 @@ int main(int argc, char **argv) {
     }
     set_icon(data);
     { static char dir[720]; snprintf(dir, sizeof dir, "%s/..", data); if (!no_saturn) enhance_init(dir, data); }
-    for (i = 0; i < NSETTING; i++) if (setting[i] || i == S_VSYNC || i == S_WIDE) host_apply(i);
+    for (i = 0; i < NSETTING; i++) if (setting[i] || i == S_VSYNC || i == S_WIDE || i == S_SHIPS) host_apply(i);
     for (i = 0; stop_at && i < nvpad; i++) { int v = SDL_JoystickAttachVirtual(SDL_JOYSTICK_TYPE_GAMECONTROLLER, SDL_CONTROLLER_AXIS_MAX, SDL_CONTROLLER_BUTTON_MAX, 0); if (v >= 0) vjoy[i] = SDL_JoystickOpen(v); }
     want.freq = SOUND_RATE; want.format = AUDIO_S16SYS; want.channels = 2; want.samples = 512;
     if (!muted && (dev = SDL_OpenAudioDevice(NULL, 0, &want, NULL, 0))) {

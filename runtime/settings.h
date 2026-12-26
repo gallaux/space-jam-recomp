@@ -2,8 +2,8 @@
 #pragma once
 #include <SDL.h>
 #include <stdint.h>
-enum { S_FILTER, S_SCALING, S_SHAPE, S_WHOLE, S_FULLSCREEN, S_VSYNC, S_PICTURES, S_MUSIC, S_SPEECH, S_VOLUME, S_PADS, S_WIDE, S_UPSCALE, S_LETTERS, S_SHADOWS, S_OUTLINES, S_ROCKET, S_CAR, S_SONG, S_LOADING, S_COSTUMES, S_CHEAT, NSETTING = S_CHEAT + 17 };
-extern int setting[NSETTING];
+enum { S_FILTER, S_SCALING, S_SHAPE, S_WHOLE, S_FULLSCREEN, S_VSYNC, S_PICTURES, S_MUSIC, S_SPEECH, S_VOLUME, S_PADS, S_WIDE, S_UPSCALE, S_LETTERS, S_SHADOWS, S_OUTLINES, S_SHIPS, S_SONG, S_LOADING, S_COSTUMES, S_CHEAT, NSETTING = S_CHEAT + 17 };
+extern int setting[NSETTING]; extern const int setting_default[NSETTING];
 enum { ACT_UP, ACT_RIGHT, ACT_DOWN, ACT_LEFT, ACT_PASS, ACT_SHOOT, ACT_TURBO, ACT_SWITCH, NACT };      /* the game's own order */
 #define NKEYS 4                                         /* people at the keyboard */
 extern int key_bind[NKEYS][NACT];                           /* SDL scancode, or 0 = as in the game's Controller Config */
@@ -21,11 +21,11 @@ int host_key_of(int player, int action);                /* SDL scancode the game
 void host_to_menu(void);                                /* leave what is going on for the main menu */
 int host_has_pad(void);                                 /* a controller is plugged in */
 void host_menu_sound(int which);                        /* 0 = move, 1 = choose */
-enum { P_MAIN, P_GAME, P_DISPLAY, P_SOUND, P_CONTROLS, P_CHEATS, P_MINI, NPAGE };
+enum { P_MAIN, P_GAME, P_DISPLAY, P_LOOKS, P_VERSIONS, P_SOUND, P_CONTROLS, P_CHEATS, P_MINI, NPAGE };
 typedef struct { int page; const char *title, *text; const char *const *choices; } Feature;       /* no choices: off or on */
 extern const Feature feature[NSETTING];
 /* the menu (game_menu.c) */
-enum { MENU_UP = 1, MENU_DOWN = 2, MENU_LEFT = 4, MENU_RIGHT = 8, MENU_CONFIRM = 16, MENU_BACK = 32 };
+enum { MENU_UP = 1, MENU_DOWN = 2, MENU_LEFT = 4, MENU_RIGHT = 8, MENU_CONFIRM = 16, MENU_BACK = 32, MENU_NEXT = 64, MENU_LAST = 128 };      /* the next section, the one before */
 enum { MENU_MOUSE_MOVE, MENU_MOUSE_CLICK, MENU_MOUSE_BACK, MENU_MOUSE_WHEEL_UP, MENU_MOUSE_WHEEL_DOWN };
 extern int menu_still;                                  /* tests: no fading in */
 int menu_is_open(void);
