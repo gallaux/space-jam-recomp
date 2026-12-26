@@ -2,7 +2,7 @@
 
 `build.py` does four things:
 
-1. `tools/iso.py`, `saturn.py`, `psx.py` unpack the discs into `build/data`, `build/saturn`, `build/psx`.
+1. `tools/iso.py`, `saturn.py`, `psx.py`, `snes.py` unpack the discs and the SNES game into `build/data`, `saturn`, `psx`, `snes`.
 2. `tools/recomp.py` translates `SJ.EXE` (32-bit, Watcom) into C, in `build/gen`. One C function `F_xxxxxxxx` per game function.
 3. `runtime/` stands in for DOS and the PC.
 4. CMake builds `SpaceJam` (the game) and `sj_headless` (tests, no window).
@@ -18,6 +18,7 @@
 | `snap.c`, `net.cpp`, `online_ui.c` | rewinding, online play, its screens |
 | `wide.c`, `courts.c` | matches: widescreen, courts |
 | `enhance.c`, `sprites.c` | menus and mini-games: pictures, music, commentary, PlayStation lettering (`letters.inc`: which word is where) |
+| `costumes.c`, `costumes.inc` | the costumes: which SNES picture stands for which, and where the ball is held in dunks |
 | `minigames.c` | starting a mini-game from the main menu, alone or online |
 | `host_sdl.c`, `video.c` | window, filters |
 | `settings.c`, `game_menu.c` | settings, the F1 menu (its artwork and letters come from the disc) |
@@ -56,6 +57,7 @@ Keys are PC scancodes in hexadecimal: `1100:1c` presses Enter at frame 1100.
 | `--cheats MASK` | cheats, one bit each, in the order of `settings.c`; bits 17 to 20: which court |
 | `--mini N` | mini-game 1 to 6 (`rt.h`) |
 | `--letters` | PlayStation lettering |
+| `--costumes` | B-Ball costumes on |
 | `--win`, `--half` | win every match, or go through half-time first |
 | `--poke FRAME:ADDRESS:VALUE` | change the game's memory |
 | `-m FILE` | write all memory at the end |

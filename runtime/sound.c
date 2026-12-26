@@ -12,6 +12,7 @@
 #include "snap.h"
 #include "sound.h"
 #include "enhance.h"
+#include "costumes.h"
 #include "recomp_sj.h"
 
 #define ARG(n) RD32(SB(S_SS) + R(4) + 4 + 4 * (n))
@@ -33,6 +34,7 @@ typedef struct {
     uint64_t pos;                   /* 32.32 frames */
 } Voice;
 static Voice voice[NVOICE];
+static uint8_t hushed[NVOICE];          /* apart: a player's own choice, the voices are the same for everybody online */
 /* where the music and the spoken line are, for their better versions (enhance.c) */
 static struct { int track; uint32_t pos, idle; int bank, line; uint32_t said, menu, crowd, drums; } at = {-1};
 void sound_speech(int bank, int line) { at.bank = bank; at.line = line; at.said = 0; }
@@ -70,7 +72,7 @@ void sound_mix(int16_t *out, int n) {
     static int16_t better[2 * SOUND_MAX_FRAMES];
     Voice *music = V(RD32(ADR_MUSIC_HANDLE));
     Voice *speech = V(RD32(ADR_SPEECH_HANDLE));
-    int replaced, said, match, crowd = 0, drums = 0; Voice *menu = NULL;
+    int replaced, said, gag, match, crowd = 0, drums = 0; Voice *menu = NULL;
     int i, k;
     static int16_t line[2 * SOUND_MAX_FRAMES];
     if (n > SOUND_MAX_FRAMES) n = SOUND_MAX_FRAMES;
@@ -88,7 +90,8 @@ void sound_mix(int16_t *out, int n) {
     if (menu) { if (!(music && music->status == ST_PLAYING) && enhance_menu_song(at.menu, menu->vol, better, sound_quiet ? 0 : n)) for (i = 0; i < 2 * n; i++) acc[i] += better[i]; else menu = NULL; at.menu += (uint32_t)n; }
     for (k = 0; k < NVOICE; k++) { if (endless(&voice[k], DRUMS_LEN)) drums = 1; if (endless(&voice[k], CROWD_LEN)) crowd = 1; }
     match = drums && enhance_use[1]; if (!crowd) at.crowd = 0; if (!drums) at.drums = 0;
-    said = speech && speech->status == ST_PLAYING && at.bank && enhance_speech(at.bank, at.line, at.said, speech->vol, line, sound_quiet ? 0 : n);
+    gag = costumes_worn() && at.bank == 387 && (at.line == 118 || at.line == 119);      /* said of Wile E.'s rockets and springs only */
+    said = !gag && speech && speech->status == ST_PLAYING && at.bank && enhance_speech(at.bank, at.line, at.said, speech->vol, line, sound_quiet ? 0 : n);
     if (speech && speech->status == ST_PLAYING) at.said += (uint32_t)n;
     if (said) for (i = 0; i < 2 * n; i++) acc[i] += match ? line[i] * 69 / 100 : line[i];
     for (k = 0; k < NVOICE; k++) {
@@ -96,12 +99,13 @@ void sound_mix(int16_t *out, int n) {
         uint64_t step = ((uint64_t)v->rate << 32) / SOUND_RATE;
         int32_t gl = v->vol * (v->pan > 64 ? 127 - v->pan : 64) / 64, gr = v->vol * (v->pan < 64 ? v->pan : 64) / 64;
         if (!v->used || v->status != ST_PLAYING) continue;
+        if (hushed[k] || (gag && v == speech)) gl = gr = 0;
         if (match && v == speech) { gl = gl * 69 / 100; gr = gr * 69 / 100; }
         if (match && !v->stream) {
             const int16_t *ps; int len, number = v->frames[0] == CROWD_LEN && !v->loops ? 6 : v->frames[0] == DRUMS_LEN && !v->loops ? 18 : v->frames[0] == 26830 && v->rate == 11025 ? 4 : v->frames[0] == 19323 && v->rate == 11025 ? 10 : -1;
             float gain = number == 6 ? BED * (float)v->vol / 127 : number == 18 ? BED * (float)v->vol / 50 : (float)v->vol / 127;
             if (v->frames[0] == 10117) gl = gr = gl * 53 / 100;                  /* the shoes */
-            if (number >= 0) { if ((ps = enhance_match_sound(number, &len))) { add_sound(acc, ps, len, number == 6 ? at.crowd : number == 18 ? at.drums : (double)v->pos / 4294967296.0 * SOUND_RATE / v->rate, n, gain, number == 6 || number == 18); gl = gr = 0; } else gl = gr = (int)(gain * 127); }
+            if (number >= 0 && !hushed[k]) { if ((ps = enhance_match_sound(number, &len))) { add_sound(acc, ps, len, number == 6 ? at.crowd : number == 18 ? at.drums : (double)v->pos / 4294967296.0 * SOUND_RATE / v->rate, n, gain, number == 6 || number == 18); gl = gr = 0; } else gl = gr = (int)(gain * 127); }
         }
         if (menu && !v->stream && !v->loops && v->frames[0] == CROWD_LEN) gl = gr = 0;        /* the crowd there is another 2.5 seconds over and over */
         for (i = 0; i < n; i++) {
@@ -135,7 +139,7 @@ uint32_t sound_hash(uint32_t h) { const uint8_t *p = (const uint8_t *)voice; siz
 
 static uint64_t done;
 int sound_quiet;
-void sound_init(void) { snap_region(voice, sizeof voice); snap_region(&at, sizeof at); snap_region(&done, sizeof done); }
+void sound_init(void) { snap_region(voice, sizeof voice); snap_region(hushed, sizeof hushed); snap_region(&at, sizeof at); snap_region(&done, sizeof done); }
 /* number of samples to mix for the virtual time elapsed since the last call */
 int sound_due(void) {
     uint64_t want = clock_now() * SOUND_RATE / 1000000u;
@@ -187,7 +191,7 @@ void F_000597b0(void) { Voice *v = V(ARG(0)); int32_t x = (int32_t)ARG(1); if (v
 void F_000596f0(void) { Voice *v = V(ARG(0)); if (v) v->loops = (int32_t)ARG(1); RETV(0); }     /* set_sample_loop_count */
 void F_00059c00(void) {                                                       /* start_sample */
     Voice *v = V(ARG(0));
-    if (v) { v->pos = 0; v->status = v->frames[0] ? ST_PLAYING : ST_DONE; sound_started++; }
+    if (v) { v->pos = 0; hushed[v - voice] = (uint8_t)sound_hushed; v->status = v->frames[0] ? ST_PLAYING : ST_DONE; sound_started++; }
     RETV(0);
 }
 void F_00059b50(void) { Voice *v = V(ARG(0)); if (v && v->status == ST_PLAYING) v->status = ST_STOPPED; RETV(0); }   /* stop_sample */
@@ -214,3 +218,4 @@ void F_000589d0(void) {                                                       /*
     RETV(0);
 }
 unsigned sound_started;
+int sound_hushed;

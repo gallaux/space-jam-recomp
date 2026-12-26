@@ -135,3 +135,27 @@ empty), `TRON` (scoreboard), `MSGS` (signs), `BALL`, `MARVIN`. Colours with bit 
 **Speech: `STR0/*.IXA`** 2336-byte sectors of standard XA ADPCM, mono, 37.8 kHz, 4 bits, several streams woven together (the channel is byte 1).
 
 **Sound effects: `VABS/*.VH`, `*.VB`** the console's standard banks of 4-bit ADPCM.
+
+## SNES: Looney Tunes B-Ball (USA, 2 MB, no header; low byte first)
+
+`$bb:aaaa` is at (bb & 7F) x 8000h + (aaaa & 7FFFh) in the file. All of it is read by `tools/snes.py`.
+
+**Moves** at B8000h: for each of 9 (0 ball and effects, Bugs, Daffy, Elmer, Wile E., Taz, Sam, Sylvester, Marvin) F8h bytes of 16-bit addresses,
+from 36 before the start. There: 3 bytes a step (bank in the low 6 bits, address), `FF` = end.
+
+**A pose**: how many pieces, how many of those are 16 x 16, a byte, then the pieces: y (top bit: upside down; the rest - 99), x (top bit: mirrored;
+7 bits with sign), and 4 tile numbers (16 x 16) or 1 (8 x 8). Lone pixels are the shadow.
+
+**A tile number**: high byte = entry of the table at 8BCDh (address, bank, size). Size bit 7: plain tiles of 32 bytes. Else size bytes each:
+4 bytes say which of the 32 are not 0, then those.
+
+**Packed data** (clothes' colours): unpacked size (16 bits), mode (1), then commands. It is written from the last byte to the first.
+
+| First byte | |
+|---|---|
+| 1nnnn ddd + byte | copy n + 3 bytes from d + 1 back (11 bits) |
+| 01nnnnnn | n + 1 bytes follow |
+| 001nnnnn | copy one byte from n + 1 back |
+| 000nnnnn | the next byte n + 2 times; n = 0: end |
+
+Clothes: `$87:F827`, 4 palettes of 16 for each player, the first is used.

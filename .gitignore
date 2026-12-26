@@ -5,6 +5,8 @@
 __pycache__/
 # discs and what is on them, wherever they end up
 *.iso
+*.sfc
+*.smc
 *.cue
 *.bin
 *.img

@@ -15,6 +15,7 @@
 #include "enhance.h"
 #include "match_art.h"
 #include "sprites.h"
+#include "costumes.h"
 #define FN(f, back) do { PUSH32(G(back)); f(); } while (0)
 int wide_on;
 static int dx, drawing;
@@ -45,8 +46,18 @@ static void outlined(void (*draw)(void)) {
 #undef ITS
     memcpy(to, under_, 64000);
 }
+/* a player in a costume */
+static int dressed(uint32_t e, int x, int y, int size, int flip, int s) { if (!art_costume(e, x, y, size, flip)) return 0; if (outlines_on && s > 80 && a_player()) outlined(art_draw_costume); else art_draw_costume(); return 1; }
+static int ball(int scaled, int flip) {             /* the ball in the hands of somebody in a costume; 1 = not to be drawn */
+    int dx, dy, k, s = scaled ? (int32_t)R(1) : 256; if (!art_costumes || !(k = art_ball_moved(R(0), R(5), &dx, &dy))) return 0;
+    if (k == 2) return 1;
+    R(2) += (uint32_t)((flip ? -dx : dx) * s / 256); R(3) += (uint32_t)(dy * s / 256); return 0;
+}
 #define PICTURE(f, scaled) void f(void) { \
     int s = scaled ? (int)RD32(G(0xb5830u)) : 256; if (drawing) R(2) += (uint32_t)(small_one(s, (int32_t)R(2)) - dx); \
+    if (ball(scaled, 1)) { RET(scaled ? 12 : 0); return; } \
+    if (art_costumes) { int xs = 256, x = (int32_t)R(2), y = (int32_t)R(3); if (scaled) { xs = (int32_t)R(1); x -= ((int)RD16(R(0)) + (int32_t)RD32(R(4) + 8)) * xs / 256; y += (int32_t)RD32(R(4) + 12) * xs / 256; } \
+        if (dressed(R(0), x, y, xs, 1, s)) { RET(scaled ? 12 : 0); return; } } \
     if (drawing && own_colours && outlines_on && s > 80 && a_player()) outlined(f##_orig); else f##_orig(); }
 /* the ones that draw a picture as it is, or larger and smaller: here the ball and the crowd may be a console's. EDX, EBX = where; ECX and the
  * first word on the stack = how wide and high, of 256; the next two: how much further, before that */
@@ -54,14 +65,19 @@ static void outlined(void (*draw)(void)) {
 void f(void) { \
     int s = scaled ? (int)RD32(G(0xb5830u)) : 256, xs = 256, ys = 256, x, y; if (drawing) R(2) += (uint32_t)(small_one(s, (int32_t)R(2)) - dx); \
     if (!drawing && xs == 256 && !scaled) ship_drawn(R(0), (int32_t)R(2), (int32_t)R(3)); \
-    if (art_wanted) { x = (int32_t)R(2); y = (int32_t)R(3); if (scaled) { xs = (int32_t)R(1); ys = (int32_t)RD32(R(4) + 4); x += (int32_t)RD32(R(4) + 8) * xs / 256; y += (int32_t)RD32(R(4) + 12) * ys / 256; } \
+    if (ball(scaled, 0)) { RET(scaled ? 12 : 0); return; } \
+    if (art_wanted || art_costumes) { x = (int32_t)R(2); y = (int32_t)R(3); if (scaled) { xs = (int32_t)R(1); ys = (int32_t)RD32(R(4) + 4); x += (int32_t)RD32(R(4) + 8) * xs / 256; y += (int32_t)RD32(R(4) + 12) * ys / 256; } \
+        if (dressed(R(0), x, y, xs, 0, s)) { RET(scaled ? 12 : 0); return; } \
         if (xs > 16 && ys > 16 && art_turned(R(0), x, y, xs, ys)) { if (outlines_on) outlined(art_draw_turned); else art_draw_turned(); RET(scaled ? 12 : 0); return; } \
         if (xs > 16 && ys > 16 && art_sprite(R(0), x, y, xs, ys)) { RET(scaled ? 12 : 0); return; } } \
     if (drawing && own_colours && outlines_on && s > 80 && a_player()) outlined(f##_game); else f##_orig(); }
-#define SHADOW(f, scaled, n) void f(void) { int s = scaled ? (int)RD32(G(0xb5830u)) : 256; if (drawing && art_no_shadow(R(0))) { RET(n); return; } if (drawing) R(2) += (uint32_t)(small_one(s, (int32_t)R(2)) - dx); f##_orig(); }
+#define SHADOW(f, scaled, flip, n) void f(void) { int s = scaled ? (int)RD32(G(0xb5830u)) : 256; if (drawing && art_no_shadow(R(0))) { RET(n); return; } if (drawing) R(2) += (uint32_t)(small_one(s, (int32_t)R(2)) - dx); \
+    if (art_costumes) { int xs = 256, x = (int32_t)R(2), y = (int32_t)R(3); if (scaled) { xs = (int32_t)R(1); x += (flip ? -((int)RD16(R(0)) + (int32_t)RD32(R(4) + 8)) : (int32_t)RD32(R(4) + 8)) * xs / 256; y += (int32_t)RD32(R(4) + 12) * xs / 256; } \
+        if (art_costume_shadow(R(0), x, y, xs, flip)) { RET(n); return; } } \
+    f##_orig(); }
 MOVED(F_0002718c) MOVED(F_00026be8) MOVED(F_00026d38)
-PLAIN(F_00027fd0, 0) PICTURE(F_00028398, 0) SHADOW(F_000280dc, 0, 0) PICTURE(F_00028230, 0)
-PLAIN(F_0002761c, 1) PICTURE(F_00027870, 1) SHADOW(F_00027ad0, 1, 12) PICTURE(F_00027d34, 1)
+PLAIN(F_00027fd0, 0) PICTURE(F_00028398, 0) SHADOW(F_000280dc, 0, 0, 0) SHADOW(F_00028230, 0, 1, 0)
+PLAIN(F_0002761c, 1) PICTURE(F_00027870, 1) SHADOW(F_00027ad0, 1, 0, 12) SHADOW(F_00027d34, 1, 1, 12)
 /* The mark under a person's player (x in EAX, colour in EBX) has another colour than their controller on Select Team, which
  * is cyan, red, yellow or green (F_0002d47c in overrides.c): give it that one. */
 const uint8_t player_colour[5][3] = {{0}, {65, 180, 164}, {238, 90, 90}, {238, 246, 49}, {57, 246, 65}};
@@ -125,7 +141,7 @@ void F_00026918(void) {
 
 void F_00026a7c(void) {                             /* a face. The caller has the player's record, and in it the device they play with */
     uint32_t e = R(0), from = RD32(R(4)) - G(0), who = from == 0x290e2u ? RD32(R(4) + 4 + 0x30) : from == 0x2925du ? RD32(R(4) + 4 + 0x2c) : 0; int x = (int32_t)R(2), y = (int32_t)R(3), device = who > 0x1000 && who < MEM_SIZE - 0x200 ? (int)RD16(who + 0xcc) : 0;
-    F_00026a7c_orig(); if (!drawing && enhance_use[0]) art_portrait(e, x, y, device);
+    F_00026a7c_orig(); if (!drawing && enhance_use[0]) art_portrait(e, x, y, device); if (!drawing && !(enhance_use[0] && sprites_there)) art_head(e, x, y);
 }
 
 /* the floor (0x263d4): each row of its picture starts somewhat further, for the perspective */
@@ -224,7 +240,7 @@ static void widen_(void) {
     watch_palette();
     regions = snap_regions(); drawing = rt_no_time = 1;
     have_court = 0; own_colours = 0; n = overlay(over, b); cpu = was; put_back(); own_colours = 1; left_now = left;
-    art_palette(full_palette(), palettes); art_wanted = enhance_use[0]; whole(made, left, b); art_wanted = 0;
+    art_palette(full_palette(), palettes); art_wanted = enhance_use[0]; art_costumes = costumes_worn(); whole(made, left, b); art_wanted = art_costumes = 0;
     if (courts_there && enhance_use[0]) { cpu = was; put_back(); only_court = 1; whole(bare, left, b); only_court = 0; cpu = was; put_back(); colour_court(left); }
     drawing = rt_no_time = 0; put_back(); cpu = was; changed = snap_regions_back(regions);
     /* over the court: the faces, the scoreboard and the shot clock go to the sides, the rest stays in the middle */
@@ -236,7 +252,7 @@ static void widen_(void) {
       have = n < 32000; if (flags) memset(flag_set, 0, sizeof flag_set); flags = 0; }
 }
 static void widen(void) { widen_(); art_front_done(); }
-void F_00028698(void) { if ((wide_on || enhance_use[0] || outlines_on) && RD32(R(4)) == G(0x178e3u)) widen(); else if (RD32(R(4)) == G(0x178e3u)) have = 0; F_00028698_orig(); }
+void F_00028698(void) { if ((wide_on || enhance_use[0] || outlines_on || costumes_worn()) && RD32(R(4)) == G(0x178e3u)) widen(); else if (RD32(R(4)) == G(0x178e3u)) have = 0; F_00028698_orig(); }
 
 /* When the game pauses it makes room for its menu's colours: every pixel gets another number, and the palette is a darker one. What each number
  * became is seen by comparing the screen with the picture as it was; k: how much darker it is. 0 = nothing of the kind. */

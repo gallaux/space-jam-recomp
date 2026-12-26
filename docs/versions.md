@@ -55,6 +55,16 @@ The three games share their artwork and recordings. What differs is what each co
 
 In 136 lines of commentary found on all three discs, the recording is the same. DOS stops at 11 kHz; Saturn goes on to 18 kHz.
 
+## Looney Tunes B-Ball (SNES)
+
+Space Jam's players are these sprites, redrawn with new shirts: the same size (Bugs 65 pixels tall there, 62 here), 15 colours
+against 14 to 16, and the same list of moves in another order. Most of the 65 moves match one to one. The rest are dunks, steals and
+hanging on the rim, drawn differently; each player's two special dunks stand for each other. Running has 8 pictures instead of 12.
+
+The special dunks have no props there, except Sam's gun in his second one. `prop_sound` in `runtime/overrides.c` lists the sounds left out.
+
+Left out: Marvin, who would need a place on the team.
+
 ## On the discs, and left out
 
 | | Why |

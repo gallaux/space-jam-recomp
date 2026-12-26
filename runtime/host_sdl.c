@@ -17,6 +17,7 @@
 #include "net.h"
 #include "online_ui.h"
 #include "wide.h"
+#include "costumes.h"
 
 #define TITLE "Space Jam (unofficial recompilation)"
 #ifdef _WIN32
@@ -340,6 +341,7 @@ void host_apply(int s) {
     else if (s == S_LETTERS) letters_on = setting[s];
     else if (s == S_SHADOWS) shadows_solid = setting[s];
     else if (s == S_OUTLINES) outlines_on = setting[s];
+    else if (s == S_COSTUMES) costumes_on = setting[s];
     else if (s == S_ROCKET || s == S_CAR) race_ship[s - S_ROCKET] = setting[s];
     else if (s == S_LOADING) cheats = (cheats & ~(1u << 24)) | (uint32_t)(setting[s] != 0) << 24;
     else if (s == S_SONG) menu_song = setting[s];

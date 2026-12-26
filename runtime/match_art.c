@@ -5,13 +5,14 @@
 #include "rt.h"
 #include "sprites.h"
 #include "match_art.h"
+#include "costumes.h"
 #define MAIN 4                                      /* files of sprites.inc: main.csf, and what is in front of a match */
 #define FRONT 8
 enum {BOARD, LEFT_GUN, RIGHT_GUN, GUN_NUMBERS, SIGNS, FACES};
 #define REFEREE 36                                  /* sets of main.csf. In a match the game has the players' at 0 to 11, then these */
 #define BALL 37
 #define CROWD 38
-int art_wanted;
+int art_wanted, art_costumes;
 static const uint8_t *colours; static unsigned version;
 void art_palette(const uint8_t *pal, unsigned number) { colours = pal; version = number; }
 
@@ -22,9 +23,9 @@ void art_part(void) { memset(tint, 0, sizeof tint); memset(shade_on, 0, sizeof s
 uint32_t art_colour(int at, uint8_t now) { return tint[at] && tinted[at] == now ? tint[at] : 0; }
 int art_shade(int at, uint8_t now) { return shade_on[at] && shaded_[at] == now; }
 static const uint8_t *nearest(const uint8_t *pal) {
-    static struct { const uint8_t *pal; unsigned version; uint8_t to[256]; } known[12]; static int turn; int i, j, k = 0;
-    for (i = 0; i < 12; i++) if (known[i].pal == pal && known[i].version == version) return known[i].to;
-    k = turn++ % 12; known[k].pal = pal; known[k].version = version;
+    static struct { const uint8_t *pal; unsigned version; uint8_t to[256]; } known[24]; static int turn; int i, j, k = 0;
+    for (i = 0; i < 24; i++) if (known[i].pal == pal && known[i].version == version) return known[i].to;
+    k = turn++ % 24; known[k].pal = pal; known[k].version = version;
     for (i = 0; i < 256; i++) { long best = 1L << 30; for (j = 1; j < 255; j++) { long r = pal[3 * i] - colours[3 * j] * 255 / 63, g = pal[3 * i + 1] - colours[3 * j + 1] * 255 / 63, b = pal[3 * i + 2] - colours[3 * j + 2] * 255 / 63, d = 3 * r * r + 4 * g * g + 2 * b * b; if (d < best) { best = d; known[k].to[i] = (uint8_t)j; } } }
     return known[k].to;
 }
@@ -87,6 +88,46 @@ int art_sprite(uint32_t e, int x, int y, int xs, int ys) {
     return 1;
 }
 
+/* --- a player in a costume, in place of the picture e */
+static struct { Cloth c; int x, y, s, flip; } worn_;
+static int wears(uint32_t e, int *dx, int *dy) { int frame, who; if (!art_costumes || !colours) return 0; which(e, &frame); who = costume_player((int)RD32(e - 8)); return who >= 0 && costume_pose(who, frame, &worn_.c, dx, dy); }
+int art_costume(uint32_t e, int x, int y, int s, int flip) {
+    int dx, dy; if (s < 17 || !wears(e, &dx, &dy)) return 0;
+    if (flip) dx = (int)RD16(e) - dx - worn_.c.w;
+    worn_.x = x + dx * s / 256; worn_.y = y + dy * s / 256; worn_.s = s; worn_.flip = flip; return 1;
+}
+/* The game draws a player's picture out of a list: how many, then at 4 where they are, 12 bytes each: set, picture, x, y from the feet. */
+int art_ball_moved(uint32_t e, uint32_t player, int *dx, int *dy) {
+    uint32_t l, p; int i, n, frame, mine = -1, bx = 0, by = 0, x, y, k; if (!art_costumes || RD32(e - 8) != BALL - REFEREE + 12 || player < 0x1000 || player > MEM_SIZE - 64) return 0;
+    l = RD32(player + 8); if (l < 0x1000 || l > MEM_SIZE - 64) return 0;
+    n = RD16(l); p = RD32(l + 4); if (n < 2 || n > 4 || p < 0x1000 || p > MEM_SIZE - 64) return 0;
+    for (i = 0; i < n; i++, p += 12) { int set = RD16(p); if (set == BALL - REFEREE + 12) { bx = (int16_t)RD16(p + 4); by = (int16_t)RD16(p + 6); } else if ((k = costume_player(set)) >= 0) { mine = k; frame = RD16(p + 2) - 1; } }
+    if (mine < 0 || !(k = costume_ball(mine, frame, &x, &y))) return 0;
+    *dx = x - bx; *dy = y - by; return k;
+}
+void art_draw_costume(void) {
+    const Cloth *c = &worn_.c; const uint8_t *to = nearest(c->pal); int i, j, w = c->w * worn_.s / 256, h = c->h * worn_.s / 256; uint32_t out = RD32(G(0x138704u)) & MEM_MASK;
+    for (j = 0; j < h; j++) { int Y = worn_.y + j; if (Y < 0 || Y >= 200) continue;
+        for (i = 0; i < w; i++) {
+            int X = worn_.x + i, at = Y * 320 + X, u = i * 256 / worn_.s; uint8_t q; if (X < 0 || X >= 320 || !(q = c->px[j * 256 / worn_.s * c->w + (worn_.flip ? c->w - 1 - u : u)])) continue;
+            M[out + (uint32_t)at] = tinted[at] = to[q]; tint[at] = rgb(c->pal + 3 * q);
+        }
+        touch(out + (uint32_t)(Y * 320), 320); }
+}
+/* as 0x280dc draws one: every fourth row, leaning away from the middle of the screen, and what is below gets darker by the game's own table */
+int art_costume_shadow(uint32_t e, int x, int y, int s, int flip) {
+    int dx, dy, i, j, w, h = (int)RD16(e + 2) * s / 256, lean = (x + (int)RD16(e) * s / 512 - 160) / 5; const Cloth *c = &worn_.c; uint32_t out = RD32(G(0x138704u)) & MEM_MASK;
+    if (s < 17 || h < 4 || !wears(e, &dx, &dy)) return 0;
+    if (flip) dx = (int)RD16(e) - dx - c->w;
+    w = c->w * s / 256;
+    for (j = 0; j < c->h * s / 1024; j++) {
+        int row = dy * s / 1024 + j, Y = y + row, X = x + dx * s / 256 - (h / 4 - row) * lean / (h / 2), r = j * 1024 / s; if (Y < 0 || Y >= 200 || r >= c->h) continue;
+        for (i = 0; i < w; i++) { int u = i * 256 / s; uint8_t *p = M + out + (uint32_t)(Y * 320 + X + i); if (X + i >= 0 && X + i < 320 && c->px[r * c->w + (flip ? c->w - 1 - u : u)]) *p = M[G(0x14e844u) + *p]; }
+        touch(out + (uint32_t)(Y * 320), 320);
+    }
+    return 1;
+}
+
 /* --- in front of it */
 uint32_t front_colour[64000]; uint8_t front_hidden[64000], front_corner[64000], front_on[64000], front_is[64000]; static int any;
 static uint32_t sign_colour[64000]; static uint8_t sign_on[64000], sign_is[64000]; static int sign_there;
@@ -120,6 +161,12 @@ void art_front(uint32_t e, int x, int y, uint32_t from) {
     if (kind == LEFT_GUN) { a = x + 33; b = 320; } else if (kind == RIGHT_GUN) b = x + (int)RD16(e) - 33;        /* one sees through the flag */
     any = 1; covers(e, x, y, is_hidden); place(front_colour, s, w, h, pal, x + dx, y + dy, kind == RIGHT_GUN, a, b, 1);
 }
+static void head(const Cloth *c, uint32_t green, int x, int y, int w, int h) {      /* before the board's green */
+    int i, j; for (j = 0; j < h; j++) for (i = 0; i < w; i++) {
+        int X = x + i, Y = y + j, u = i + (c->w - w) / 2, v = j + (c->h < h ? c->h - h : 0); uint8_t q = u >= 0 && u < c->w && v >= 0 && v < c->h ? c->px[v * c->w + u] : 0; if (X < 0 || X >= 320 || Y < 0 || Y >= 200) continue;
+        front_colour[Y * 320 + X] = q ? rgb(c->pal + 3 * q) : green; front_corner[Y * 320 + X] = 1; }
+}
+void art_head(uint32_t e, int x, int y) { Cloth c; if (!costume_head(entry(0x138ef4u, e), &c)) return; any = 1; covers(e, x, y, is_hidden); head(&c, 0xff1b5c10u, x, y, (int)RD16(e), (int)RD16(e + 2)); }
 /* A face, and to its left how much turbo is left: 20 lines on DOS, 29 on the PlayStation. DOS leaves out each fifth line of its face; the PlayStation's is whole, and starts higher. */
 void art_portrait(uint32_t e, int x, int y, int device) {
     int n = entry(0x138ef4u, e), w, h, bw, bh, i, j, turbo = 0, k; const uint8_t *s, *pal, *b, *bpal; uint32_t to = RD32(G(0x138704u)) & MEM_MASK; uint8_t c = M[to + 195u * 320u + (uint32_t)(x - 6)];
@@ -129,6 +176,7 @@ void art_portrait(uint32_t e, int x, int y, int device) {
     if (!(b = sprites_picture("tu", k, &bw, &bh, &bpal))) return;
     any = 1; for (j = y; j < 200; j++) for (i = x - 9; i < x + 28; i++) if (i >= 0 && i < 320) { front_hidden[j * 320 + i] = 1; front_colour[j * 320 + i] = 0; }
     place(front_colour, b, bw, bh, bpal, x - 11, 198 - bh, 0, 0, 0, 1); place(front_colour, s, w, h, pal, x, 196 - h, 0, 0, 0, 1);
+    { Cloth c; if (costume_head(n, &c)) head(&c, 0xff1b5c10u, x, 196 - h, 28, h); }
     {   /* the frame, in the colour of the mark under them: 33 x 34 with its corners cut, 3 thick. */
         uint32_t c = mark_colour(device);
         if (c) for (j = 0; j < 34; j++) for (i = 0; i < 33; i++) {

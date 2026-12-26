@@ -1,6 +1,6 @@
 """Build the Space Jam recompilation: build.py PATH...
 Each PATH is a disc image or a folder to search. The DOS version's ISO is required. If the Saturn or
-PlayStation versions (CUE/BIN) are there too, the best of each is used automatically. Nothing derived from the game leaves build/. With no PATH: rebuild from build/."""
+PlayStation versions (CUE/BIN) are there too, the best of each is used automatically. Looney Tunes B-Ball (SNES, SFC) adds costumes. Nothing derived from the game leaves build/. With no PATH: rebuild from build/."""
 import hashlib, os, runpy, shutil, subprocess, sys
 here = os.path.dirname(os.path.abspath(__file__))
 SJ_MD5 = "3a6d647d326dcf289ce30e919c4acbaf"
@@ -27,6 +27,10 @@ if dos:
     for p in (p for p in images if p.lower().endswith(".cue")):
         if script("tools/psx.py", p, "build/psx"): print("PlayStation disc:", p); break
     else: print("no PlayStation disc")
+    shutil.rmtree("build/snes", ignore_errors=True)
+    for p in (p for p in images if p.lower().endswith((".sfc", ".smc"))):
+        if script("tools/snes.py", p, "build/snes"): print("Costumes from:", p); break
+    else: print("no Looney Tunes B-Ball")
 exe = "build/data/SJ.EXE"
 if not os.path.exists(exe): sys.exit(__doc__)
 got = hashlib.md5(open(exe, "rb").read()).hexdigest()

@@ -7,6 +7,7 @@
 #include "enhance.h"
 #include "courts.h"
 #include "sprites.h"
+#include "costumes.h"
 #include "input.h"
 #include "str.h"
 
@@ -542,7 +543,7 @@ void enhance_init(const char *dir, const char *data_dir) {
     if (!have(pdir, "pic/TOONWIN")) pdir[0] = 0;
     fprintf(stderr, "[better] Saturn content: %s, PlayStation content: %s\n", sdir[0] ? "yes" : "no", pdir[0] ? "yes" : "no");
     { uint32_t *back = load_sat("p:TITLE0"); main_menu_init(data_dir, back ? back : load_sat("s:DE")); }
-    if (!sdir[0] && !pdir[0]) return;
+    costumes_init(dir); if (!sdir[0] && !pdir[0]) return;
     rooms_init(); pads_init(data_dir); courts_init(pdir, sdir); sprites_init(sdir); sprites_init(pdir); letters_init(pdir);
     for (i = 0; i < NSCR; i++) if (!load_screen(&scr[i], data_dir)) scr[i].px = NULL; else n++;
     for (i = 0; i < NCARD; i++) if (!load_card(&card[i])) card[i].px = NULL; else n++;

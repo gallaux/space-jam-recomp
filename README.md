@@ -15,6 +15,7 @@ The Mac code compiles but has never been run on a Mac.
 - **Widescreen** matches that really show more of the court.
 - Optional smooth upscaling (xBRZ, ScaleFX), or the look of an old TV (RetroArch's CRT filters).
 - **The best of three discs.** Only the DOS one is needed; the others are used automatically if you have them. [What comes from where, and why](docs/versions.md)
+- **Costumes**: seven players as they were in *Looney Tunes B-Ball* (SNES), if you have that game too.
 - **Settings in the game's own style** (F1): keys and controller buttons, display, sound.
 - **Mini-games** whenever you like, also online.
 - **The 7 hidden courts and 17 cheats**, once typed at the DOS prompt, in a menu.
@@ -36,9 +37,9 @@ You need Python 3 with `capstone` (`pip install capstone`), and:
 - **Windows:** Visual Studio with C++, CMake, Ninja, and SDL2's [VC development package](https://github.com/libsdl-org/SDL/releases/tag/release-2.32.10) unpacked in `deps/`.
 - **Mac:** `xcode-select --install`, then `brew install cmake sdl2`.
 
-    python build.py DOS.iso [Saturn.cue] [PlayStation.cue]
+    python build.py DOS.iso [Saturn.cue] [PlayStation.cue] [LooneyTunesBBall.sfc]
 
-Only the DOS disc is required. A folder is searched for all three. The result is `build/SpaceJam` (`.exe` on Windows).
+Only the DOS disc is required. A folder is searched for all of them. The result is `build/SpaceJam` (`.exe` on Windows).
 
 Optional, for upscaling and CRT filters: [librashader](https://github.com/SnowflakePowered/librashader) 0.12 and RetroArch's
 [slang-shaders](https://github.com/libretro/slang-shaders). Put the library and `shaders/` in `deps/librashader/` before building.
@@ -69,7 +70,14 @@ Main menu > **Online Play**. Two to four people on two to four computers, one or
 - Mini-games have one player a side, as in the original: with more people, teammates take turns.
 - Same network: the game shows up in the list. Otherwise type the address the host's screen shows.
 - If others cannot join, open UDP port 7996 in the host's router.
-- Everybody needs the DOS disc and the same version of this program. The other discs make no difference.
+- Everybody needs the DOS disc and the same version of this program. The other discs make no difference; B-Ball costumes are each player's own choice.
+
+## Costumes
+
+![Bugs and Sylvester without and with costumes](docs/images/costumes.jpg)
+
+F1 > Display > B-Ball costumes. Bugs, Daffy, Elmer, Wile E. Coyote, Taz, Sam and Sylvester then play their matches as they were in
+*Looney Tunes B-Ball* (USA version needed). Looks only: they play the same. The sounds of props they don't have there, such as Wile E.'s rockets, are left out.
 
 ## Fixed in the original
 

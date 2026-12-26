@@ -49,12 +49,13 @@ const Feature feature[NSETTING] = {
     {P_DISPLAY, "Space Race car", "Fly another ship, from the PlayStation disc. From the next race on.", ships},
     {P_SOUND, "Menu music", "A whole song in the menus and on the player selection.", songs},
     {P_DISPLAY, "Loading screen", "2.5 seconds before a match. Off: it starts at once. Online, the host's choice.", on_off},
+    {P_DISPLAY, "B-Ball costumes", "Seven players as on the SNES, in matches. Needs Looney Tunes B-Ball.", NULL},
     {P_CHEATS, "Big Tune Squad", "Giant toons.", NULL}, {P_CHEATS, "Little Tune Squad", "Tiny toons.", NULL}, {P_CHEATS, "Big Monstars", "Giant Monstars.", NULL}, {P_CHEATS, "Little Monstars", "Tiny Monstars.", NULL},
     {P_CHEATS, "Always make the shot", "Every shot goes in.", NULL}, {P_CHEATS, "Always dunk", "Shots become dunks.", NULL}, {P_CHEATS, "Fadeaways", "Shots are taken leaning back.", NULL}, {P_CHEATS, "Super push", "Stronger pushes.", NULL},
     {P_CHEATS, "Super jump", "Higher jumps.", NULL}, {P_CHEATS, "Endless turbo", "Turbo never runs out.", NULL}, {P_CHEATS, "Turbo fly", "Turbo in the air.", NULL}, {P_CHEATS, "Low gravity", "Everything falls more slowly.", NULL},
     {P_CHEATS, "Fast game", "Everything goes faster.", NULL}, {P_CHEATS, "No shot clock", "Take all the time you want.", NULL}, {P_CHEATS, "No inbounds", "No throw-in after a basket.", NULL}, {P_CHEATS, "Hidden courts", "From the next match on. Any: a different one each time.", courts}, {P_CHEATS, "No AI", "The computer players stand still.", NULL},
 };
-static const char *const ini_name[NSETTING] = {"filter", "scaling", "shape", "whole_size", "fullscreen", "vsync", "pictures", "music", "commentary", "volume", "controllers", "widescreen", "upscaler", "lettering", "shadows", "outlines", "race_rocket", "race_car", "menu_music", "loading_screen",
+static const char *const ini_name[NSETTING] = {"filter", "scaling", "shape", "whole_size", "fullscreen", "vsync", "pictures", "music", "commentary", "volume", "controllers", "widescreen", "upscaler", "lettering", "shadows", "outlines", "race_rocket", "race_car", "menu_music", "loading_screen", "bball_costumes",
     "big_toons", "little_toons", "big_monstars", "little_monstars", "alwaysmakeshot", "alwaysdunk", "fadeaways", "superpush", "superjump", "endlessturbo", "turbofly", "lowgrav", "fastgame", "noshotclock", "noinbounds", "courts", "noai"};
 static int choices(int s) { int n = 0; if (!feature[s].choices) return 2; while (feature[s].choices[n]) n++; return n; }
 

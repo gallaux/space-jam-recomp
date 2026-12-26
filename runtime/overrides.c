@@ -5,6 +5,7 @@
 #include "rt.h"
 #include "input.h"
 #include "sound.h"
+#include "costumes.h"
 #include "net.h"
 #include "snap.h"
 #include "recomp_sj.h"
@@ -86,11 +87,20 @@ void movie_debug(void) {
 void F_0001a294(void) { if (rt_cfg.verbose) fprintf(stderr, "[music] start %d at %.1f s, from %x\n", (int16_t)W(0), clock_now() / 1e6, RD32(R(4)) - G(0)); F_0001a294_orig(); }
 
 /* int start_sound(short number, ...): -1 = silence. Sounds flagged as speech are streamed one at a time, or queued behind the
- * one playing; tell the presentation layer when one really starts. */
+ * one playing; tell the presentation layer when one really starts. In a B-Ball costume the two signature dunks have no props, so
+ * their sounds are not heard: by the place in the dunk's own program that starts them. */
+static int prop_sound(void) {
+    static const uint32_t from[] = {0x81d93, /* Bugs' carrot */ 0x8a62b, /* Daffy uncoils */ 0x88a14, /* the ball on Elmer's head */ 0x85abd, 0x85b89, /* Wile E.'s rockets, explosion */
+        0x85e4e, 0x85f58, 0x8611d, 0x8621c, 0x862b7, /* his springs, unfolding */ 0x8b2e1, 0x8b3fa, 0x8b543, /* Taz swallows the ball, spits it out; the tornado */
+        0x84363, 0x843b3, 0x84403, 0x84453, 0x84525 /* Sam's gun in the first dunk; he has it in the other */};
+    uint32_t i, k; if (!costumes_worn()) return 0;
+    for (i = 0; i < 12; i++) for (k = 0; k < sizeof from / sizeof *from; k++) if (RD32(R(4) + 4 * i) == G(from[k])) return 1;
+    return 0;
+}
 void F_00019bd8(void) {
     int n = (int16_t)W(0), count = RD16(G(0x138eb0u)), busy = RD32(G(0x138e88u)) != 0 || RD16(G(0x138e2cu)) != 0;
     int speech = n >= 0 && n < count && RD16(RD32(G(0x138eacu)) + 2 * (uint32_t)n) & 1;
-    F_00019bd8_orig();
+    sound_hushed = prop_sound(); F_00019bd8_orig(); sound_hushed = 0;
     if (n < 0) sound_speech(0, 0);
     else if (speech && !busy && RD32(G(0x138e88u))) sound_speech(count, n);
 }
