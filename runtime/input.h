@@ -24,8 +24,8 @@ void input_script_add(unsigned frame, InputFrame *f);
 void input_from_raw(const uint16_t *raw, int players, InputFrame *f);
 void input_raw_reset(void);
 int input_at_main_menu(void);
-void input_back_polled(void);
-int input_can_go_back(void);                             /* Select Team, player selection: Esc leaves for the main menu */
+void input_back_polled(int loses);
+int input_can_go_back(void);                             /* Select Team, player selection: 1 Esc leaves for the main menu, -1 that would lose a tournament: no button for it */
 int input_boot(InputFrame *f, int players);
 int input_in_menu(void);                                  /* the menus use their own keys */
 int input_paused(void);

@@ -29,7 +29,6 @@ The three games share their artwork and recordings. What differs is what each co
 | Match volumes | **PlayStation**'s | Crowd and drums 15.6 dB below the effects, commentary 3.2. DOS plays all but the drums equally loud |
 | Commentary | **Saturn** | Uncompressed CD audio; 22 kHz on DOS, 4-bit on PlayStation. DOS fills the few lines Saturn lacks |
 | Sound effects | **DOS** | 16-bit; Saturn's are 8-bit (297 of 320), PlayStation's 4-bit. Two that DOS has at 11 kHz are the PlayStation's |
-| Crowd | **Saturn** | Nearly the same in all three |
 | Space Race | **DOS**, with **PlayStation**'s ships | The same in all three. PlayStation has seven more ships, two of which fly in each race. Off: F1 > Looks > Extra ships |
 | Trophy room and its furniture | **PlayStation** | Its own colours. The dog is **Saturn**'s. Shoes, toys and shorts stay the DOS version's, and so do Daffy and the alien, as in matches |
 | Controllers on Select Team | **PlayStation** | Clearest to read. Or DOS, Saturn: F1 > Versions |

@@ -17,8 +17,9 @@ static uint8_t present, keyed;
 static int menu_age = 1000;                     /* frames since a one-player menu asked for input */
 void input_menu_polled(void) { menu_age = 0; }
 static int back_age = 1000;                     /* frames since Select Team or the player selection did */
-void input_back_polled(void) { back_age = 0; }
-int input_can_go_back(void) { return movie_playing < 0 && back_age < 3; }
+static int back_loses;                          /* it would throw away a tournament under way */
+void input_back_polled(int loses) { back_age = 0; back_loses = loses; }
+int input_can_go_back(void) { return movie_playing >= 0 || back_age >= 3 ? 0 : back_loses ? -1 : 1; }
 static void set_present(uint8_t mask) {
     /* devices offered to the players: pads 1 to 4 and both keyboard halves, or only the keyboard */
     static const uint8_t with[] = {1, 2, 3, 4, 6, 7}, without[] = {6, 7, 3, 4, 6, 7};
@@ -36,7 +37,7 @@ static uint8_t q[256];
 static unsigned qr, qw;
 static void put(uint8_t b) { if (qw - qr < sizeof q) q[qw++ % sizeof q] = b; }
 void input_raw_init(void);
-void input_init(void) { input_raw_init(); snap_region(&prev, sizeof prev); snap_region(&present, sizeof present); snap_region(&keyed, sizeof keyed); snap_region(&menu_age, sizeof menu_age); snap_region(&back_age, sizeof back_age); snap_region(q, sizeof q); snap_region(&qr, sizeof qr); snap_region(&qw, sizeof qw); }
+void input_init(void) { input_raw_init(); snap_region(&prev, sizeof prev); snap_region(&present, sizeof present); snap_region(&keyed, sizeof keyed); snap_region(&menu_age, sizeof menu_age); snap_region(&back_age, sizeof back_age); snap_region(&back_loses, sizeof back_loses); snap_region(q, sizeof q); snap_region(&qr, sizeof qr); snap_region(&qw, sizeof qw); }
 int host_key_peek(uint8_t *sc) { if (qr == qw) return 0; *sc = q[qr % sizeof q]; return 1; }
 int host_key_pop(uint8_t *sc) { if (!host_key_peek(sc)) return 0; qr++; return 1; }
 

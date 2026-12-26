@@ -330,7 +330,7 @@ int wide_picture(uint32_t *out) {
     static uint8_t p[200 * WIDE_W], covered[200 * WIDE_W]; const uint8_t *full = full_palette(); uint32_t pal[256]; const uint8_t *v = M + VGA_BASE; int i, x, y, same = 0, k[3] = {256, 256, 256}, sign, other; uint8_t to[256]; const uint8_t *sign_on; const uint32_t *sign_colour;
     if (!have || vga_mode != 0x13) return 0;
     for (i = 0; i < 256; i++) to[i] = (uint8_t)i;
-    other = memcmp(v, shown, 64000) && renumbered(v, full, to, k);
+    other = input_can_pause() && memcmp(v, shown, 64000) && renumbered(v, full, to, k);      /* not after the match: "Good Job" and the credits are no pause menu */
     for (i = 0; i < 64000; i += 7) same += v[i] == to[shown[i]];
     if (same < 64000 / 7 / 2) return 0;                      /* something else is on the screen */
     sign = enhance_use[0] && art_sign(v, &sign_on, &sign_colour);

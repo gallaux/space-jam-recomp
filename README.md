@@ -59,7 +59,7 @@ Optional, for upscaling and CRT filters: [librashader](https://github.com/Snowfl
 Four can play, in any mix. Controllers come first, keyboard players fill the places left. Many keyboards lose keys when several people press at once.
 
 - **F1** (Select or Guide on a controller): all settings, keys and cheats. The mouse works there and on the main menu. **F11**: full screen. **F12**: next filter.
-- On a controller, **B** goes back: from Select Team and the player selection, to the main menu (Esc on a keyboard).
+- On a controller, **B** goes back: from Select Team and the player selection, to the main menu (Esc on a keyboard). Between two games of a tournament it does nothing; Esc there ends the tournament.
 - Up to three people a side. The computer plays the rest.
 - Saves and settings are in `build/saves`.
 

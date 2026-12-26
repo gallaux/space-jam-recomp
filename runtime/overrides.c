@@ -63,7 +63,10 @@ void F_000189f4(void) {
 static int keyboards_now(void);
 void F_000187b6(void) {
     uint32_t from = RD32(R(4)); any_pad = single_player_screen(from);
-    if (from == G(0x7bcf1u) || (from == G(0x62396u) && (int16_t)RD16(G(0x155b14u)) != 1)) input_back_polled();      /* Select Team, player selection. Not with everybody chosen: it would be the end of a tournament */
+    if (from == G(0x7bcf1u) || from == G(0x62396u)) {       /* Select Team, player selection */
+        uint32_t t = RD32(G(0x1529f4u)); int later = t && RD32(t - 4) == G(0x5d155u);           /* the tournament's record, on the stack of its loop: between two games */
+        if (later || from == G(0x7bcf1u) || (int16_t)RD16(G(0x155b14u)) != 1) input_back_polled(later);      /* with everybody chosen it starts the match */
+    }
     if (any_pad) input_menu_polled();
     {
         int d = (int16_t)W(0), nobody = !any_pad && !input_can_pause() && d >= 6 && d - 6 >= keyboards_now();

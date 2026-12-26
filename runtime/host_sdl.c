@@ -213,7 +213,7 @@ static void read_pads(InputFrame *f) {
             if (action_down(c, now, p, BTN_PAUSE)) input_set(f, KEY(0x01));
         } else {                                                        /* the game confirms with one bit and cancels with another, */
             if (BUTTON(SDL_CONTROLLER_BUTTON_A)) v |= PAD_SWITCH;       /* which for pad 4 are not quite those of the others */
-            if (BUTTON(SDL_CONTROLLER_BUTTON_B) && input_can_go_back()) { input_set(f, KEY(0x01)); ignore[p] |= 1u << SDL_CONTROLLER_BUTTON_B; }      /* it would choose a player */
+            if (BUTTON(SDL_CONTROLLER_BUTTON_B) && input_can_go_back()) { if (input_can_go_back() > 0) input_set(f, KEY(0x01)); ignore[p] |= 1u << SDL_CONTROLLER_BUTTON_B; }      /* it would choose a player */
             else if (BUTTON(SDL_CONTROLLER_BUTTON_B)) v |= PAD_SHOOT | (p < 3 ? PAD_PASS : 0);
             if (BUTTON(SDL_CONTROLLER_BUTTON_START)) input_set(f, KEY(0x1c));
         }
