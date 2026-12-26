@@ -8,9 +8,9 @@
 #include "rt.h"
 #include "snap.h"
 #define PAGE 4096u
-#define NREG 64
+#define NREG 128
 static struct { uint8_t *p; size_t n; } reg[NREG]; static int nreg; static size_t reg_bytes;
-void snap_region(void *p, size_t n) { if (nreg == NREG) abort(); reg[nreg].p = p; reg[nreg++].n = n; reg_bytes += n; }
+void snap_region(void *p, size_t n) { if (nreg == NREG) rt_fatal("too many regions"); reg[nreg].p = p; reg[nreg++].n = n; reg_bytes += n; }
 
 static uint8_t *shadow;
 static struct { uint64_t frame; int used; uint8_t *regs; uint8_t *stacks; size_t stack_max; uint32_t *page; uint8_t *old; int n, max; } snap[SNAPS];

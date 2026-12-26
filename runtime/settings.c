@@ -6,7 +6,7 @@
 #include "net.h"
 #include "rt.h"
 
-int setting[NSETTING] = {[S_PADS] = 1}, key_bind[2][NACT], pad_bind[4][NBTN];
+int setting[NSETTING] = {[S_PADS] = 1}, key_bind[NKEYS][NACT], pad_bind[4][NBTN];
 static char file[800];
 
 static const char *const filters[] = {"None", "CRT Geom", "CRT Lottes", "CRT Royale", "CRT Guest", "CRT Light", "Scanlines", "Scanlines (strong)",
@@ -20,11 +20,13 @@ static const char *const scalings[] = {"Sharp", "Smooth", "Raw pixels", NULL};
 static const char *const shapes[] = {"4:3, as on a TV", "Square pixels", "Fill the window", NULL};
 static const char *const volumes[] = {"100%", "80%", "60%", "40%", "20%", "Off", NULL};
 static const char *const best[] = {"Best available", "DOS original", NULL};
+static const char *const songs[] = {"Song 1", "Song 2", "Song 3", "Song 4", "Song 5", "Short loop, as in 1996", NULL};
 static const char *const on_off[] = {"On", "Off", NULL};
 static const char *const shown[] = {"PC", "PlayStation", "Saturn", NULL};
 static const char *const lettering[] = {"PC", "PlayStation", NULL};
 static const char *const outlines[] = {"Off", "Solid", "Soft", NULL};
 static const char *const shadows[] = {"See-through", "Solid", NULL};
+static const char *const ships[] = {"As it is", "Jet", "Space shuttle", "Submarine", "Propeller plane", "Bomber", "Airship", "Pickup", "Surprise me", NULL};
 static const char *const courts[] = {"Off", "Any", "Any, or the usual", "Carrot field", "Night dock", "Moon", "Western town", "Water", "Desert", "City street", NULL};      /* game.c */
 const Feature feature[NSETTING] = {
     {P_DISPLAY, "Filter", "The look of an old TV. Royale is the finest and the slowest, Light the fastest.", filters},
@@ -41,14 +43,18 @@ const Feature feature[NSETTING] = {
     {P_DISPLAY, "Widescreen", "Shows more of the court in matches.", on_off},
     {P_DISPLAY, "Upscaling", "Redraws the small picture with smooth outlines. A filter replaces it.", upscales},
     {P_DISPLAY, "Menu lettering", "The words of the main menu and options. PlayStation needs that disc.", lettering},
-    {P_DISPLAY, "Shadows", "Under the players when you choose them.", shadows},
+    {P_DISPLAY, "Shadows", "Under Marvin, and under the players when you choose them.", shadows},
     {P_DISPLAY, "Player outlines", "A dark line around the players in matches, as on PlayStation.", outlines},
+    {P_DISPLAY, "Space Race rocket", "Fly another ship, from the PlayStation disc. From the next race on.", ships},
+    {P_DISPLAY, "Space Race car", "Fly another ship, from the PlayStation disc. From the next race on.", ships},
+    {P_SOUND, "Menu music", "A whole song in the menus and on the player selection.", songs},
+    {P_DISPLAY, "Loading screen", "2.5 seconds before a match. Off: it starts at once. Online, the host's choice.", on_off},
     {P_CHEATS, "Big Tune Squad", "Giant toons.", NULL}, {P_CHEATS, "Little Tune Squad", "Tiny toons.", NULL}, {P_CHEATS, "Big Monstars", "Giant Monstars.", NULL}, {P_CHEATS, "Little Monstars", "Tiny Monstars.", NULL},
     {P_CHEATS, "Always make the shot", "Every shot goes in.", NULL}, {P_CHEATS, "Always dunk", "Shots become dunks.", NULL}, {P_CHEATS, "Fadeaways", "Shots are taken leaning back.", NULL}, {P_CHEATS, "Super push", "Stronger pushes.", NULL},
     {P_CHEATS, "Super jump", "Higher jumps.", NULL}, {P_CHEATS, "Endless turbo", "Turbo never runs out.", NULL}, {P_CHEATS, "Turbo fly", "Turbo in the air.", NULL}, {P_CHEATS, "Low gravity", "Everything falls more slowly.", NULL},
     {P_CHEATS, "Fast game", "Everything goes faster.", NULL}, {P_CHEATS, "No shot clock", "Take all the time you want.", NULL}, {P_CHEATS, "No inbounds", "No throw-in after a basket.", NULL}, {P_CHEATS, "Hidden courts", "From the next match on. Any: a different one each time.", courts}, {P_CHEATS, "No AI", "The computer players stand still.", NULL},
 };
-static const char *const ini_name[NSETTING] = {"filter", "scaling", "shape", "whole_size", "fullscreen", "vsync", "pictures", "music", "commentary", "volume", "controllers", "widescreen", "upscaler", "lettering", "shadows", "outlines",
+static const char *const ini_name[NSETTING] = {"filter", "scaling", "shape", "whole_size", "fullscreen", "vsync", "pictures", "music", "commentary", "volume", "controllers", "widescreen", "upscaler", "lettering", "shadows", "outlines", "race_rocket", "race_car", "menu_music", "loading_screen",
     "big_toons", "little_toons", "big_monstars", "little_monstars", "alwaysmakeshot", "alwaysdunk", "fadeaways", "superpush", "superjump", "endlessturbo", "turbofly", "lowgrav", "fastgame", "noshotclock", "noinbounds", "courts", "noai"};
 static int choices(int s) { int n = 0; if (!feature[s].choices) return 2; while (feature[s].choices[n]) n++; return n; }
 
@@ -61,7 +67,7 @@ void settings_load(const char *save_dir) {
     snprintf(file, sizeof file, "%s/settings.ini", save_dir);
     if (!(f = fopen(file, "r"))) return;
     while (fgets(line, sizeof line, f)) {
-        if (sscanf(line, "key%d.%d = %d", &a, &b, &v) == 3) { if (a >= 1 && a <= 2 && b >= 0 && b < NACT && v >= 0 && v < SDL_NUM_SCANCODES) key_bind[a - 1][b] = v; }
+        if (sscanf(line, "key%d.%d = %d", &a, &b, &v) == 3) { if (a >= 1 && a <= NKEYS && b >= 0 && b < NACT && v >= 0 && v < SDL_NUM_SCANCODES) key_bind[a - 1][b] = v; }
         else if (sscanf(line, "pad%d.%d = %d", &a, &b, &v) == 3) { if (a >= 1 && a <= 4 && b >= 0 && b < NBTN && v >= 0 && v < BIND_TRIGGER + SDL_CONTROLLER_AXIS_MAX) pad_bind[a - 1][b] = v; }
         else if (sscanf(line, "online_name = %15[A-Za-z0-9 ]", online_name) == 1 || sscanf(line, "online_address = %63s", online_address) == 1) {}
         else if (sscanf(line, "online_people = %d", &v) == 1) online_people = v == 2 ? 2 : 1;
@@ -74,7 +80,7 @@ void settings_save(void) {
     if (!f) return;
     for (i = 0; i < NSETTING; i++) fprintf(f, "%s = %d\n", ini_name[i], setting[i]);
     fprintf(f, "online_name = %s\nonline_people = %d\n", online_name, online_people); if (online_address[0]) fprintf(f, "online_address = %s\n", online_address);
-    for (i = 0; i < 2; i++) for (j = 0; j < NACT; j++) if (key_bind[i][j]) fprintf(f, "key%d.%d = %d\n", i + 1, j, key_bind[i][j]);
+    for (i = 0; i < NKEYS; i++) for (j = 0; j < NACT; j++) if (key_bind[i][j]) fprintf(f, "key%d.%d = %d\n", i + 1, j, key_bind[i][j]);
     for (i = 0; i < 4; i++) for (j = 0; j < NBTN; j++) if (pad_bind[i][j]) fprintf(f, "pad%d.%d = %d\n", i + 1, j, pad_bind[i][j]);
     fclose(f);
 }

@@ -32,6 +32,9 @@
 0x1a294   # start_music
 0x19bd8   # start_sound
 0x4af3c   # Network Play (online_ui.c)
+0x48df2   # delay (game.c)
+0x1e7b0   # the options menu: its place is Online Play's now
+0x1d53c   # the main menu: what is pressed
 0x2d47c   # start_anim
 # wide.c: what a match draws with
 0x2718c
@@ -60,5 +63,6 @@
 0x2a1f0
 0x6afa4
 0x26918
+0x26a7c
 0x7482c
 0x6ad40

@@ -68,6 +68,7 @@ static int run_task(uint32_t t) {
 
 /* void process_tasks(void): one scheduler pass */
 void F_0002e2e0(void) {
+    if (RD32(R(4)) == G(0x1760fu)) loading_count();
     uint32_t t;
     int killed = 0;
     if (!RD32(TASK_CUR)) {

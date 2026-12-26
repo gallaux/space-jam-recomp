@@ -13,7 +13,7 @@
  * This stands in for the box and its driver. */
 #define ADR_PADS_PRESENT G(0x138d44u)           /* bit n = pad n connected */
 static InputFrame prev;
-static uint8_t present;
+static uint8_t present, keyed;
 static int menu_age = 1000;                     /* frames since a one-player menu asked for input */
 void input_menu_polled(void) { menu_age = 0; }
 static void set_present(uint8_t mask) {
@@ -24,7 +24,8 @@ static void set_present(uint8_t mask) {
     WR32(ADR_PADS_PRESENT, (uint32_t)mask << 1);
     for (i = 0; i < 6; i++) WR16(G(0xb4600u) + 2 * (uint32_t)i, mask ? with[i] : without[i]);
 }
-void pads_start(void) { set_present(prev.pads); WR16(G(0x138d48u), 1); }
+void pads_start(void) { keyed = prev.keyed; set_present(prev.pads); WR16(G(0x138d48u), 1); }
+int pads_keyed(void) { return keyed; }
 uint32_t pads_read(int device) { return device >= 1 && device <= NPADS && present >> (device - 1) & 1 ? prev.pad[device - 1] : 0; }
 
 /* keyboard bytes waiting for the game's interrupt handler */
@@ -32,7 +33,7 @@ static uint8_t q[256];
 static unsigned qr, qw;
 static void put(uint8_t b) { if (qw - qr < sizeof q) q[qw++ % sizeof q] = b; }
 void input_raw_init(void);
-void input_init(void) { input_raw_init(); snap_region(&prev, sizeof prev); snap_region(&present, sizeof present); snap_region(&menu_age, sizeof menu_age); snap_region(q, sizeof q); snap_region(&qr, sizeof qr); snap_region(&qw, sizeof qw); }
+void input_init(void) { input_raw_init(); snap_region(&prev, sizeof prev); snap_region(&present, sizeof present); snap_region(&keyed, sizeof keyed); snap_region(&menu_age, sizeof menu_age); snap_region(q, sizeof q); snap_region(&qr, sizeof qr); snap_region(&qw, sizeof qw); }
 int host_key_peek(uint8_t *sc) { if (qr == qw) return 0; *sc = q[qr % sizeof q]; return 1; }
 int host_key_pop(uint8_t *sc) { if (!host_key_peek(sc)) return 0; qr++; return 1; }
 
@@ -54,11 +55,11 @@ void input_frame(const InputFrame *f) {
     /* Pads come and go only in videos, the main menu and the options: team and player selection count them once, and a pad
      * that drops out of a match keeps its player for when it is back. */
     if (menu_age < 1000) menu_age++;
-    if (f->pads != present && (movie_playing >= 0 || menu_age < 10)) set_present(f->pads);
+    if ((f->pads != present || f->keyed != keyed) && (movie_playing >= 0 || menu_age < 10)) { keyed = f->keyed; set_present(f->pads); }
 }
 
 static struct { unsigned at, len; uint16_t sc; uint32_t bits; int pad; } script[512];
-static unsigned script_pads;
+static unsigned script_pads, script_keyed;
 static int nscript;
 int input_script(const char *arg) {
     unsigned a, s, l = 6, p;
@@ -67,13 +68,14 @@ int input_script(const char *arg) {
         return 1;
     }
     if (sscanf(arg, "pads:%x", &p) == 1) { script_pads = p; return 1; }
+    if (sscanf(arg, "keyed:%x", &p) == 1) { script_keyed = p; return 1; }
     if (sscanf(arg, "%u:%x:%u", &a, &s, &l) < 2 || nscript == 512) return 0;
     script[nscript].at = a; script[nscript].sc = (uint16_t)s; script[nscript++].len = l;
     return 1;
 }
 void input_script_add(unsigned frame, InputFrame *f) {
     int i;
-    f->pads |= (uint8_t)script_pads;
+    f->pads |= (uint8_t)script_pads; f->keyed |= (uint8_t)script_keyed;
     for (i = 0; i < nscript; i++) if (frame >= script[i].at && frame < script[i].at + script[i].len) {
         if (script[i].pad) f->pad[script[i].pad - 1] |= script[i].bits; else input_set(f, KEY(script[i].sc));
     }

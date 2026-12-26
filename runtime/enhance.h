@@ -11,7 +11,14 @@ void loading_file(const char *name);                 /* a file was opened: a mat
 int enhance_picture(uint32_t *out);                 /* 1 = out (ENH_W x ENH_H, 0xffRRGGBB) replaces the plain picture */
 /* 1 = add (stereo) replaces the game's; pos: frames since it began, which may go back (net.cpp) */
 int enhance_music(int track, uint32_t pos, int vol, int16_t *add, int frames);
+int enhance_menu_song(uint32_t pos, int vol, int16_t *add, int frames);      /* a whole song where the menus repeat 2.5 seconds */
+const int16_t *enhance_match_sound(int number, int *frames);        /* the PlayStation's, at 15384 Hz, or NULL */
+extern int menu_song;                                             /* 0 to 4, 5 = as it was */
 int enhance_speech(int bank_size, int number, uint32_t pos, int vol, int16_t *add, int frames);
+void main_menu_init(const char *data_dir, const uint32_t *background);      /* main_menu.c */
+int main_menu_picture(uint32_t *out);
+int main_menu_frame(uint32_t *to);                  /* 320 x 240: the same without words, for our own menu. 0 = no console's there, 1 = without the buttons, 2 = with them */
 extern int enhance_pads;                                          /* 1 = the PlayStation controller where the game shows the Saturn one */
+uint32_t *enhance_screen(const char *name);        /* a whole one, 320 x 240, "p:NAME" or "s:NAME"; NULL without that disc */
 extern int enhance_use[3];                                        /* the player's choice: pictures, music, commentary */
 extern const char *enhance_what;                    /* tests: what is being replaced */

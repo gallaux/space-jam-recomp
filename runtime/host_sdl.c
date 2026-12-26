@@ -1,6 +1,7 @@
 /* The playable program: window, sound, keyboard and gamepads, on SDL2.
  * The game runs on virtual time (clock.c); host_frame() is called 60 times per virtual second and waits for the real
  * clock there. Sound is mixed on the same clock and queued; its queue length gently steers the pace. */
+#include <math.h>
 #include <SDL.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -71,12 +72,30 @@ static uint8_t key_ignore[SDL_NUM_SCANCODES];   /* held when the menu closed: no
 
 static uint16_t pc_of(int s) { int i; for (i = 0; i < (int)(sizeof keymap / sizeof *keymap); i++) if ((int)keymap[i].s == s) return keymap[i].pc; return 0; }
 int host_key_of(int player, int action) {
+    static const int more[2][NACT] = {{SDL_SCANCODE_T, SDL_SCANCODE_H, SDL_SCANCODE_G, SDL_SCANCODE_F, SDL_SCANCODE_B, SDL_SCANCODE_N, SDL_SCANCODE_V, SDL_SCANCODE_C},
+        {SDL_SCANCODE_KP_8, SDL_SCANCODE_KP_6, SDL_SCANCODE_KP_5, SDL_SCANCODE_KP_4, SDL_SCANCODE_KP_0, SDL_SCANCODE_KP_PERIOD, SDL_SCANCODE_KP_PLUS, SDL_SCANCODE_KP_MINUS}};       /* players 3 and 4 are not in the game */
     static uint16_t match_keys[2][NACT];                /* the game's table changes with its menus: remember the match's */
+    if (player >= 2) return more[player - 2][action];
     uint16_t pc = input_can_pause() ? match_keys[player][action] = input_binding(player, action) : match_keys[player][action]; int i;
     static const uint16_t usual[2][NACT] = {{0xe048, 0xe04d, 0xe050, 0xe04b, 0xe01d, 0xe038, 0x36, 0x35}, {0x11, 0x20, 0x2d, 0x1e, 0x17, 0x25, 0x24, 0x16}};
     if (!pc) pc = usual[player][action];
     for (i = 0; i < (int)(sizeof keymap / sizeof *keymap); i++) if (keymap[i].pc == pc) return keymap[i].s;
     return 0;
+}
+static int extra_people;                        /* keyboard players 3 and 4, when there are fewer than two controllers: there are always four who can play */
+static int key_of(int p, int a) { return key_bind[p][a] ? key_bind[p][a] : host_key_of(p, a); }
+/* They play as controllers that are not there, the last ones first */
+static void key_pads(InputFrame *f, const Uint8 *k) {
+    static const uint32_t in_match[NACT] = {PAD_UP, PAD_RIGHT, PAD_DOWN, PAD_LEFT, PAD_PASS, PAD_SHOOT, PAD_TURBO, PAD_SWITCH};
+    static uint32_t ignore[2]; static int before = -1; int mode = input_in_menu() | input_can_pause() << 1 | input_paused() << 2, n, a, slot = 3;
+    for (n = 0; n < extra_people; n++, slot--) {
+        uint32_t held = 0, v = 0; while (slot > 0 && f->pads >> slot & 1) slot--;
+        for (a = 0; a < NACT; a++) { int s = key_of(2 + n, a); if (!key_ignore[s] && (k[s] || tapped[s])) held |= 1u << a; }
+        ignore[n] = mode != before ? held & ~15u : ignore[n] & held; held &= ~ignore[n];
+        for (a = 0; a < NACT; a++) if (held >> a & 1) v |= a < 4 || input_can_pause() ? in_match[a] : a == ACT_PASS || a == ACT_TURBO ? PAD_SWITCH : a == ACT_SHOOT ? PAD_SHOOT | (slot < 3 ? PAD_PASS : 0) : 0;
+        f->pads |= (uint8_t)(1 << slot); f->keyed |= (uint8_t)(1 << slot); f->pad[slot] = v;
+    }
+    before = mode;
 }
 static void key_state(InputFrame *f, const Uint8 *k) {
     int i, p, a, alt = k[SDL_SCANCODE_LALT] || k[SDL_SCANCODE_RALT], match = input_can_pause() && !input_paused();
@@ -89,11 +108,11 @@ static void key_state(InputFrame *f, const Uint8 *k) {
             if (key_bind[p][a] == s) { input_set(f, KEY(input_binding(p, a))); use = 0; }
             else if (key_bind[p][a] && input_binding(p, a) == keymap[i].pc) use = 0;
         }
+        if (use && extra_people && (match || (!input_at_main_menu() && s >= SDL_SCANCODE_KP_DIVIDE && s <= SDL_SCANCODE_KP_PERIOD))) for (p = 2; p < 2 + extra_people; p++) for (a = 0; a < NACT; a++) if (key_of(p, a) == s) use = 0;      /* players 3 and 4's: to the game the keypad is the arrows too */
         if (use) input_set(f, KEY(keymap[i].pc));
     }
     if (k[SDL_SCANCODE_PAUSE] || tapped[SDL_SCANCODE_PAUSE]) input_set(f, PAUSE_KEY);
 }
-static void read_keyboard(InputFrame *f) { key_state(f, SDL_GetKeyboardState(NULL)); memset(tapped, 0, sizeof tapped); }
 
 /* ------------------------------------------------------------------ gamepads
  * Each one is a player of its own (input.h), besides the two halves of the keyboard.
@@ -104,7 +123,7 @@ static struct { unsigned at, len; int what, value, axis, pad; } vs[256];
 static int nvs, nvpad;
 static SDL_Joystick *vjoy[NPAD];
 static struct { unsigned at, len; int key; } vk[64]; static int nvk;    /* "key:FRAME:SDL SCANCODE:LENGTH": a real key, through the bindings */
-static void vkeys(InputFrame *f) { Uint8 k[SDL_NUM_SCANCODES] = {0}; int i; for (i = 0; i < nvk; i++) if (frame >= vk[i].at && frame < vk[i].at + vk[i].len) k[vk[i].key] = 1; if (nvk) key_state(f, k); }
+static const Uint8 *vkeys(void) { static Uint8 k[SDL_NUM_SCANCODES]; int i; memset(k, 0, sizeof k); for (i = 0; i < nvk; i++) if (frame >= vk[i].at && frame < vk[i].at + vk[i].len) k[vk[i].key] = 1; return k; }
 static int vpad_script(const char *a) {
     if (nvk < 64 && sscanf(a, "key:%u:%d:%u", &vk[nvk].at, &vk[nvk].key, &vk[nvk].len) == 3) { nvk++; return 1; }
     unsigned at, len = 6; int w, v = 1;
@@ -200,6 +219,11 @@ static void read_pads(InputFrame *f) {
     }
 }
 
+static void read_people(InputFrame *f, const Uint8 *k) {
+    int p; extra_people = 2; for (p = 0; p < NPAD; p++) if (pad[p] && extra_people) extra_people--;
+    key_state(f, k); read_pads(f); key_pads(f, k);
+}
+
 /* ------------------------------------------------------------------ picture */
 static uint32_t view[ENH_W * ENH_H];
 static int view_h, view_w = 320;                /* 200 lines, or ENH_H; WIDE_W in a wide match */
@@ -243,13 +267,56 @@ static void draw_picture(void) {
     }
     video_draw(px, view_w, lines, r, setting[S_SCALING], shaded);
 }
+/* What the filter does to a picture w pixels wide, shown at r: a plain grey one tells its lines and dots, and white points where everything moves to
+ * (its curve, as a polynomial of the third degree through them). */
+static const Glass *glass_of(Glass *g, int *key, int w, SDL_Rect r) {
+    static uint32_t px[430 * 240]; int W, H, x, y, i, j, k, n = 0, now[7]; const uint32_t *p; double A[10][12] = {{0}}, b[10], worst = 0;
+    if (!shaded || !setting[S_FILTER] || w > 430) return NULL;
+    SDL_GL_GetDrawableSize(win, &W, &H); now[0] = W; now[1] = H; now[2] = setting[S_FILTER]; now[3] = w; now[4] = r.x; now[5] = r.w; now[6] = r.h;
+    if (!memcmp(key, now, sizeof now)) return g->from ? g : NULL;
+    memcpy(key, now, sizeof now); free(g->from); free(g->light); g->from = malloc((size_t)W * (size_t)H * 4); g->light = malloc((size_t)W * (size_t)H * 4);
+    if (!g->from || !g->light) { free(g->from); g->from = NULL; return NULL; }
+    g->x = r.x; g->y = r.y; g->w = r.w; g->h = r.h; g->W = W; g->H = H; g->lines_w = w;
+    for (i = 0; i < w * 240; i++) px[i] = 0xff000000u | GLASS_LIGHT * 0x10101u;
+    for (i = 0; i < 4; i++) video_draw(px, w, 240, r, setting[S_SCALING], 1);
+    p = video_read(&W, &H); memcpy(g->light, p, (size_t)W * (size_t)H * 4);
+    for (i = 0; i < w * 240; i++) px[i] = 0xff000000u;
+    for (y = 12; y < 236; y += 24) for (x = 13; x < w - 8; x += 24) for (j = -1; j < 2; j++) for (i = -1; i < 2; i++) px[(y + j) * w + x + i] = 0xffffffffu;
+    for (i = 0; i < 4; i++) video_draw(px, w, 240, r, setting[S_SCALING], 1);
+    p = video_read(&W, &H);
+#define TERMS(b, x, y) do { double x_ = (x), y_ = (y); b[0] = 1; b[1] = x_; b[2] = y_; b[3] = x_ * x_; b[4] = x_ * y_; b[5] = y_ * y_; b[6] = x_ * x_ * x_; b[7] = x_ * x_ * y_; b[8] = x_ * y_ * y_; b[9] = y_ * y_ * y_; } while (0)
+    for (y = 12; y < 236; y += 24) for (x = 13; x < w - 8; x += 24) {
+        double sx = r.x + (x + 0.5) * r.w / w, sy = r.y + (y + 0.5) * r.h / 240, all = 0, mx = 0, my = 0, half = 11.0 * r.w / w, d; int X, Y;
+        for (Y = (int)(sy - half); Y < sy + half; Y++) for (X = (int)(sx - half); X < sx + half; X++) if (X >= 0 && Y >= 0 && X < W && Y < H) { uint32_t q = p[(size_t)Y * (size_t)W + (size_t)X]; d = (double)((q & 255) + (q >> 8 & 255) + (q >> 16 & 255)) - 90; if (d > 0) { all += d; mx += d * (X + 0.5); my += d * (Y + 0.5); } }
+        if (all < 2000) continue;
+        mx /= all; my /= all; TERMS(b, (mx - r.x) / r.w - 0.5, (my - r.y) / r.h - 0.5); n++;
+        for (i = 0; i < 10; i++) { for (j = 0; j < 10; j++) A[i][j] += b[i] * b[j]; A[i][10] += b[i] * (sx - mx); A[i][11] += b[i] * (sy - my); }
+        d = fabs(sx - mx) > fabs(sy - my) ? fabs(sx - mx) : fabs(sy - my); if (d > worst) worst = d;
+    }
+    if (n < 40) memset(A, 0, sizeof A);
+    for (i = 0; i < 10; i++) {                      /* Gauss */
+        for (k = i, j = i + 1; j < 10; j++) if (fabs(A[j][i]) > fabs(A[k][i])) k = j;
+        for (j = 0; j < 12; j++) { double t = A[i][j]; A[i][j] = A[k][j]; A[k][j] = t; }
+        if (fabs(A[i][i]) < 1e-12) { A[i][i] = 1; A[i][10] = A[i][11] = 0; continue; }
+        for (k = 0; k < 10; k++) if (k != i) { double f = A[k][i] / A[i][i]; for (j = i; j < 12; j++) A[k][j] -= f * A[i][j]; }
+    }
+    for (y = 0; y < H; y++) for (x = 0; x < W; x++) {
+        double dx = 0, dy = 0; TERMS(b, (x + 0.5 - r.x) / r.w - 0.5, (y + 0.5 - r.y) / r.h - 0.5); for (i = 0; i < 10; i++) { dx += b[i] * A[i][10] / A[i][i]; dy += b[i] * A[i][11] / A[i][i]; }
+        dx = dx * 16 > 32000 ? 32000 : dx * 16 < -32000 ? -32000 : dx * 16; dy = dy * 16 > 32000 ? 32000 : dy * 16 < -32000 ? -32000 : dy * 16;
+        g->from[2 * ((size_t)y * (size_t)W + (size_t)x)] = (int16_t)lrint(dx); g->from[2 * ((size_t)y * (size_t)W + (size_t)x) + 1] = (int16_t)lrint(dy);
+    }
+    if (rt_cfg.verbose || stop_at) fprintf(stderr, "[filter] %d: %d points, moved by up to %.1f pixels\n", setting[S_FILTER], n, worst);
+    return g;
+}
 static char online_said[200]; static unsigned said_until;
 void overlay_text(uint32_t *rgba, int w, int h, const char *s);
-static void message(void) { int w, h; uint32_t *p; if (frame >= said_until) return; p = video_read(&w, &h); overlay_text(p, w, h, online_said); video_over(p, w, h); }
+static const Glass *said_glass;
+static void message(void) { int w, h; uint32_t *p; if (frame >= said_until) return; menu_glass(said_glass); p = video_read(&w, &h); overlay_text(p, w, h, online_said); video_over(p, w, h); }
 static void present(void) {
     int w, h; SDL_Rect r; char name[40];
     take_picture();
     if (gl) {
+        { static Glass g; static int key[7]; if (frame < said_until) said_glass = glass_of(&g, key, view_w, place_now()); }
         draw_picture(); message();
         if (shot_dir && frame % 100 == 0) { uint32_t *p = video_read(&w, &h); snprintf(name, sizeof name, "w%05u", frame); save_shot(p, w, h, name); }
         video_swap();
@@ -273,6 +340,9 @@ void host_apply(int s) {
     else if (s == S_LETTERS) letters_on = setting[s];
     else if (s == S_SHADOWS) shadows_solid = setting[s];
     else if (s == S_OUTLINES) outlines_on = setting[s];
+    else if (s == S_ROCKET || s == S_CAR) race_ship[s - S_ROCKET] = setting[s];
+    else if (s == S_LOADING) cheats = (cheats & ~(1u << 24)) | (uint32_t)(setting[s] != 0) << 24;
+    else if (s == S_SONG) menu_song = setting[s];
     else if (s == S_WIDE) wide_on = !setting[s];
     else if (s == S_CHEAT + CHEAT_COURTS) cheats = (cheats & ~(1u << CHEAT_COURTS | 15u << 17)) | (setting[s] ? 1u << CHEAT_COURTS | (uint32_t)setting[s] << 17 : 0);
     else if (s >= S_CHEAT) cheats = (cheats & ~(1u << (s - S_CHEAT))) | (uint32_t)(setting[s] != 0) << (s - S_CHEAT);
@@ -335,15 +405,26 @@ static void events(void) {
 
 /* the game stands still while its settings are open */
 static void draw_menu(const char *shot) {
-    int w, h; uint32_t *p; draw_picture(); p = video_read(&w, &h); menu_draw(p, w, h); video_over(p, w, h);
+    static uint32_t *tv; static int key[6]; int w, h, i; uint32_t *p; SDL_Rect r; const uint32_t *board;
+    SDL_GL_GetDrawableSize(win, &w, &h);
+    if ((board = menu_board(w, h, &r.x, &r.y, &r.w, &r.h))) {           /* its television goes through the same filter as the main menu; it stands still, so once is enough */
+        int now[6]; now[0] = w; now[1] = h; now[2] = setting[S_FILTER]; now[3] = setting[S_UPSCALE]; now[4] = setting[S_SCALING]; now[5] = 1 + shaded;
+        if (memcmp(key, now, sizeof key)) {
+            for (i = 0; i < (shaded ? 4 : 1); i++) video_draw(board, 320, 240, r, setting[S_SCALING], shaded);      /* some filters look back at the pictures before */
+            p = video_read(&w, &h); free(tv); if ((tv = malloc((size_t)w * (size_t)h * 4))) { memcpy(tv, p, (size_t)w * (size_t)h * 4); memcpy(key, now, sizeof key); }
+        }
+        { static Glass g; static int gkey[7]; menu_glass(glass_of(&g, gkey, 320, r)); }
+        menu_television(tv);
+    } else { menu_television(NULL); menu_glass(NULL); }
+    draw_picture(); p = video_read(&w, &h); menu_draw(p, w, h); video_over(p, w, h);
     if (shot && shot_dir) save_shot(p, w, h, shot);
     video_swap();
 }
-/* the game's own clicks: sounds 0x16 and 0x17 of SOUND/GAME.SND, which are WAV files */
+/* the main menu's own clicks: sounds 0x16 and 0x17 of SOUND/PSELECT.SND, which are WAV files */
 void host_menu_sound(int which) {
     static SDL_AudioDeviceID out; static uint8_t *pcm[2]; static Uint32 len[2]; static int tried;
     if (!tried) {
-        char p[900]; FILE *f; uint32_t o[0x19]; int i; SDL_AudioSpec want; tried = 1; snprintf(p, sizeof p, "%s/SOUND/GAME.SND", rt_cfg.cd_dir);
+        char p[900]; FILE *f; uint32_t o[0x19]; int i; SDL_AudioSpec want; tried = 1; snprintf(p, sizeof p, "%s/SOUND/PSELECT.SND", rt_cfg.cd_dir);
         if (!(f = fopen(p, "rb"))) return;
         if (fread(o, 4, 0x19, f) == 0x19) for (i = 0; i < 2; i++) {
             uint32_t n = o[0x17 + i] - o[0x16 + i]; uint8_t *b = n < 4000000 ? malloc(n) : NULL; SDL_AudioSpec have; uint8_t *raw; Uint32 rl; SDL_AudioCVT cvt;
@@ -440,7 +521,7 @@ static int online_frame(const uint16_t raw[2]) {
 static void menu_loop(void) {
     int open = 1, i, trigger = 0; SDL_Event e; const Uint8 *k;
     want_menu = 0;
-    if (dev && !net_on()) SDL_PauseAudioDevice(dev, 1);
+    if (dev && !net_on() && !input_at_main_menu()) SDL_PauseAudioDevice(dev, 1);
     SDL_ShowCursor(1); menu_open();
     if (menu_test) { menu_still = 1;                                   /* tests: "menu:FRAME:UDLRCB...", K = the key G is pressed, P = button Y */
         char name[40]; int n = 0;
@@ -484,7 +565,7 @@ static void menu_loop(void) {
             static const uint16_t none[2]; static int16_t pcm[2 * SOUND_MAX_FRAMES]; static double next; int n;
             online_frame(none); game_step(); n = sound_due(); sound_mix(pcm, n); play_sound(pcm, n); take_picture(); frame++;
             if (now_ms() > next + 100) next = now_ms(); while (now_ms() < next) SDL_Delay(1); next += 1000.0 / 60;
-        } else SDL_Delay(12);
+        } else { SDL_Delay(8); if (dev && input_at_main_menu()) while (SDL_GetQueuedAudioSize(dev) / 4 < SOUND_RATE / 15) { static int16_t pcm[2 * SOUND_MAX_FRAMES]; sound_mix(pcm, SOUND_RATE / 60); play_sound(pcm, SOUND_RATE / 60); } }      /* the music goes on */
         if (open && menu_is_open() && (!net_on() || net_ended() || frame % 4 == 0)) draw_menu(NULL);      /* on a large screen drawing takes longer than a frame: the others must not wait for it */
     }
     menu_close(); settings_save();
@@ -535,6 +616,7 @@ void host_frame(void) {
     if (++frame == stop_at) host_exit(0);
     events();
     if (menu_test && frame == menu_test_at) want_menu = gl;
+    if (options_wanted) { options_wanted = 0; want_menu = gl; }
     if (want_menu) { menu_loop(); due = now_ms(); prev_end = 0; }
     say_who_plays();
     if (net_on()) {
@@ -549,8 +631,8 @@ void host_frame(void) {
         return;
     }
     if (typing == 1) { input_frame(&in); return; }
-    if (SDL_GetWindowFlags(win) & SDL_WINDOW_INPUT_FOCUS) { read_keyboard(&in); read_pads(&in); }
-    if (stop_at) { memset(&in, 0, sizeof in); input_script_add(frame, &in); vkeys(&in); vpad_update(); read_pads(&in); }
+    if (SDL_GetWindowFlags(win) & SDL_WINDOW_INPUT_FOCUS) { read_people(&in, SDL_GetKeyboardState(NULL)); memset(tapped, 0, sizeof tapped); }
+    if (stop_at) { memset(&in, 0, sizeof in); input_script_add(frame, &in); vpad_update(); read_people(&in, vkeys()); }
     input_frame(&in);
 }
 

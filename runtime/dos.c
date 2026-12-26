@@ -157,6 +157,7 @@ static void own_commit(int o) {
 }
 /* in memory only (online): files of the save folder, by the same paths */
 void dos_put_file(const char *name, const void *data, size_t n) { char p[300]; int o; snprintf(p, sizeof p, "%s/%s", rt_cfg.save_dir, name); o = find_obj(p); if (o < 0) o = new_obj(p); obj[o].size = 0; own_put(o, 0, data, n); }
+void dos_save_file(const char *name, const void *data, size_t n) { char p[300]; int o; dos_put_file(name, data, n); snprintf(p, sizeof p, "%s/%s", rt_cfg.save_dir, name); if ((o = find_obj(p)) >= 0) own_commit(o); }
 size_t dos_get_file(const char *name, void *data, size_t max) {
     char p[300]; FILE *f; size_t n; snprintf(p, sizeof p, "%s/%s", rt_cfg.save_dir, name);
     if (!(f = fopen(p, "rb"))) return 0;
@@ -266,7 +267,7 @@ void dos_int21(void) {
     case 0x1a: dta = LIN(S_DS, R(2)); break;
     case 0x25: pm_vec_off[al] = R(2); pm_vec_sel[al] = SEGR(S_DS);
         if (rt_cfg.verbose) fprintf(stderr, "[dos] vector %02x -> %08x\n", al, R(2)); break;
-    case 0x2a: { time_t t = rt_cfg.virtual_files ? 850000000 : time(NULL); struct tm *tm = rt_cfg.virtual_files ? gmtime(&t) : localtime(&t);
+    case 0x2a: { time_t t = rt_cfg.virtual_files ? 850000000 : rt_cfg.date ? rt_cfg.date : time(NULL); struct tm *tm = rt_cfg.virtual_files || rt_cfg.date ? gmtime(&t) : localtime(&t);
         W(1) = (uint16_t)(tm->tm_year + 1900); BH_(2) = (uint8_t)(tm->tm_mon + 1); BL_(2) = (uint8_t)tm->tm_mday;
         BL_(0) = (uint8_t)tm->tm_wday; break; }
     case 0x2c: {                                                   /* clock driven by host time: the C runtime calibrates delay() on it */

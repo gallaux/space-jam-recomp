@@ -45,14 +45,17 @@ Optional, for upscaling and CRT filters: [librashader](https://github.com/Snowfl
 
 ## Play
 
-| | Player 1 | Player 2 | Controller (up to 4) |
-|---|---|---|---|
-| Move | arrows | W D X A | left stick or D-pad |
-| Pass / steal | right Ctrl | I | A |
-| Shoot / jump | right Alt | K | B |
-| Turbo | right Shift | J | Y, shoulders, triggers |
-| Switch player | / | U | X |
-| Pause | Esc | | Start |
+| | Keyboard 1 | Keyboard 2 | Keyboard 3 | Keyboard 4 (keypad) | Controller |
+|---|---|---|---|---|---|
+| Move | arrows | W D X A | T H G F | 8 6 5 4 | left stick or D-pad |
+| Pass / steal | right Ctrl | I | B | 0 | A |
+| Shoot / jump | right Alt | K | N | . | B |
+| Turbo | right Shift | J | V | + | Y, shoulders, triggers |
+| Switch player | / | U | C | - | X |
+| Confirm in menus | Enter | J | B or V | 0 or + | A |
+| Pause | Esc | | | | Start |
+
+Four can play, in any mix. Controllers come first, keyboard players fill the places left. Many keyboards lose keys when several people press at once.
 
 - **F1** (Guide, or Back + Start on a controller): all settings, keys and cheats. **F11**: full screen. **F12**: next filter.
 - Up to three people a side. The computer plays the rest.
@@ -60,9 +63,9 @@ Optional, for upscaling and CRT filters: [librashader](https://github.com/Snowfl
 
 ## Online
 
-Main menu > **Network Play**. Two to four people on two to four computers, one or two people at each.
+Main menu > **Online Play**. Two to four people on two to four computers, one or two people at each.
 
-- The host chooses a match or a mini-game (left / right). Later, Network Play starts another mini-game without leaving.
+- The host chooses a match or a mini-game (left / right). Later, Online Play starts another mini-game without leaving.
 - Mini-games have one player a side, as in the original: with more people, teammates take turns.
 - Same network: the game shows up in the list. Otherwise type the address the host's screen shows.
 - If others cannot join, open UDP port 7996 in the host's router.
@@ -70,6 +73,7 @@ Main menu > **Network Play**. Two to four people on two to four computers, one o
 
 ## Fixed in the original
 
+- Marvin turns to where the ball is, and has a shadow.
 - From the tournament's second game on, only the space bar left the player selection. Now the confirm button does too.
 - The mark under each player now has the colour of their controller on Select Team.
 

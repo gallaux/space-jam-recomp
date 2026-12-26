@@ -40,6 +40,7 @@ the map (16 bits: tile number x 2), then the tiles, 64 bytes each. Colour 0 = no
 
 **Small pictures: `SPRT` files.** Look for the tags:
 
+- `SSEQ`: which `SPAL` a movement uses (16 bits), how many steps, then for each a picture and how long.
 - `SPAL`: count, unused, colours. The first colour is pixel value **1**; 0 is transparent.
 - `SIMG`: width, height, flags, size (16 bits each), then at 12 either pixels or two offsets.
 
@@ -118,7 +119,10 @@ length, then differences, last one first; each is added to the value so far, `& 
 The extension does not tell which it is: in `JUDD/TROPHY/TROPHY.MET`, the trophy room's furniture, `.LOS` files are of all three kinds. The couch, the table and the
 armchairs are in `TROPHYBG.MET`, each as a whole screen in tiles. (`tools/psx.py`)
 
-**Marks in a match: `TOM/GAME.BIN`** `CIRCLES` (arrow, oval, full oval, square; 8 palettes), `GUN` (shot clock). Colours with bit 15 set are see-through.
+**In a match: `TOM/GAME.BIN`** `CIRCLES` (arrow, oval, full oval, square; 8 palettes), `GUN` and `GUNNUMS` (shot clock), `CARDS` (portraits, in the DOS version's order), `TURBOBAR` (full to
+empty), `TRON` (scoreboard), `MSGS` (signs), `BALL`, `MARVIN`. Colours with bit 15 set are see-through.
+
+**Locker room: `MATT/META/*.HUF`, `MATT/LOCKER/DOORS.HUF`, `MATT/LOCKER2/L1ART.BIN`. Space Race ships: `JOHN/SPACE/SHIP1` to `SHIP9.LOS`**, 128 directions each, `.HUF` of kind 0.
 
 **Fonts: `MATT/FONT/NAME.BIN` + `.TIM`.** The TIM has 16-bit colours. The BIN has 10 bytes a letter: letter, width, height, x, y (16 bits each).
 `FFONTH` = chosen, `FFONT` = not. (`tools/psx.py`)

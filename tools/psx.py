@@ -60,7 +60,7 @@ def screen(met, tims, want):
     o = array("H", (q | 0x8000 if q else 0 for q in o)); o.byteswap()
     return o.tobytes()
 os.makedirs(os.path.join(out, "pic"), exist_ok=True); B = os.path.join(out, "data", "MATT", "FLUFF", "BGS"); made = 0
-W = [(n, n, n) for n in "STAND STARLOSS STARWIN TOONLOSS TOONWIN PLCONT FINAL GAMESTND LCK1STAT LCK2STAT TRP1STAT TSN WELCOME".split()]
+W = [(n, n, n) for n in "STAND STARLOSS STARWIN TOONLOSS TOONWIN PLCONT FINAL GAMESTND LCK1STAT LCK2STAT TRP1STAT TSN WELCOME TITLE0 TITLE".split()]
 W += [(n + "LEAD", n + "LEAD" + s, n + "LEAD" + s) for n in ("LK1", "LK2", "LO", "SAM", "SP") for s in "LR"] + [("TRLEAD", "MTROPHY" + s, "MTROPHY" + s) for s in "LR"]
 for met, tim, name in W:
     q = screen(os.path.join(B, met + ".MET"), [os.path.join(B, tim + ".TIM")], name)
@@ -223,9 +223,43 @@ def furniture(d):
         if len(pal) > 256: raise ValueError("colours")
         r += group(tag, pal, [struct.pack("<HH", x1 - x0, y1 - y0) + bytes(n[o[y * 320 + x]] for y in range(y0, y1) for x in range(x0, x1))])
     return r
+# What is drawn in a match besides the players (TOM/GAME.BIN), and the pieces of the locker room.
+MATCH = (("CARDS", b"ca"), ("TURBOBAR", b"tu"), ("TRON", b"tr"), ("GUN", b"gu"), ("GUNNUMS", b"gn"), ("MSGS", b"ms"), ("BALL", b"ba"), ("MARVIN", b"mv"))
+LOCKER = (("LOCKER/DOORS", b"do"), ("META/FRIDGE", b"fr"), ("META/BACROSS", b"bx"), ("META/BDOWN", b"bd"), ("META/STEAM", b"st"), ("META/GRAB", b"gr"), ("META/CRUSH", b"cr"), ("META/BOMB", b"bm"), ("META/FOOTBALL", b"ft"),
+          ("META/DUCK", b"du"), ("META/BBALL", b"bk"), ("META/SOCCER", b"sc"), ("META/CARROT", b"ct"), ("META/ANVIL", b"an"), ("META/FROG", b"fg"), ("FLUFF/HUFS/POINTER", b"pt"))
+LOCKER2 = (("SHOWER", b"s1"), ("SHOWER2", b"s2"), ("SHOWER3", b"s3"), ("BOXING", b"bo"), ("CLOSED", b"cl"))
+def edge(c): r, g, b = c & 31, c >> 5 & 31, c >> 10 & 31; return b < 12 and (g > 27 and r < 10 or r > 27 and g < 4)
+def outside(p, pal):                                              # one portrait has its own black for number 0, and pure black, which is see-through there, around it
+    clear = [k for k, c in enumerate(pal) if not c & 0x7fff]
+    if not clear or not pal[0] & 0x7fff: return p
+    w, h = struct.unpack_from("<HH", p); q = bytearray(p[4:]); dark = {0, *clear}; gone = set(); todo = [i for y in range(h) for i in (y * w, y * w + w - 1)] + [i for x in range(w) for i in (x, (h - 1) * w + x)]
+    while todo:
+        i = todo.pop()
+        if i in gone or q[i] not in dark: continue
+        gone.add(i); todo += [j for j, ok in ((i - 1, i % w), (i + 1, i % w < w - 1), (i - w, i >= w), (i + w, i < w * h - w)) if ok]
+    return p[:4] + bytes(0 if i in gone else c or clear[0] for i, c in enumerate(q))
+def pieces(d):
+    r = b""; b = open(os.path.join(d, "TOM/GAME.BIN"), "rb").read(); e = entries(b); m = open(os.path.join(d, "MATT/LOCKER2/L1ART.BIN"), "rb").read(); f = entries(m)
+    for name, tag, o in [(n, t, b[e[n + ".HUF"] + 12:]) for n, t in MATCH] + [(n, t, open(os.path.join(d, "MATT", n + ".HUF"), "rb").read()) for n, t in LOCKER] + [(n, t, m[f[n + ".HUF"] + 12:]) for n, t in LOCKER2]:
+        pal, pics = {0: plain, 2: packed}.get(o[0], book)(o); pal = list(pal)
+        if tag == b"ba":                                            # three of the ball have white and green dots around them
+            t = bytes(0 if k and k < len(pal) and (pal[k] & 0x7fff == 0x7fff or pal[k] >> 5 & 31 > pal[k] & 31) else k for k in range(256)); pics = [p[:4] + p[4:].translate(t) if 12 <= k <= 14 else p for k, p in enumerate(pics)]
+        if tag == b"gr": pal = [0x001a if c & 31 == 31 and 4 < c >> 5 & 31 < 8 and 10 < c >> 10 & 31 < 14 else c for c in pal]      # the edge of his fur is pink in two pictures, red in the others
+        r += group(tag, pal, pics)
+    b = open(os.path.join(d, "MATT/FLUFF/BGS/TITLE0.MET"), "rb").read(); e = entries(b)              # the main menu: frames and buttons
+    for name, tag in (("PANELS", b"mp"), ("BUTTEXTN", b"mb")): o = b[e[name + ".HUF"] + 12:]; r += group(tag, *{0: plain, 2: packed}.get(o[0], book)(o))
+    b = open(os.path.join(d, "MATT/FLUFF/PLAYER/METAFILE.BIN"), "rb").read(); e = entries(b)          # the player selection: stats board and portraits, in the order of runtime/board.inc
+    for k, name in enumerate(sorted(n for n in e if n.endswith(".LOS"))):
+        o = b[e[name] + 12:]; pal, pics = {0: plain, 2: packed}.get(o[0], book)(o); r += group(b"q" + bytes([97 + k]), pal, [outside(p, pal) for p in pics])
+    for k in range(3, 10):                                          # Space Race ships only this version has; the thick line around them, green or red, is not shown in the race
+        pal, pics = plain(open(os.path.join(d, f"JOHN/SPACE/SHIP{k}.LOS"), "rb").read()); t = bytes(0 if i < len(pal) and edge(pal[i]) else i for i in range(256))
+        r += group(b"h%d" % k, pal, [p[:4] + p[4:].translate(t) for p in pics])
+    return r
 try: q = poses(os.path.join(out, "data", "JUDD", "FLUFF"))
 except (OSError, ValueError, struct.error, IndexError) as e: q = None; print("not found: player poses", e)
 try: q = (q or b"") + furniture(os.path.join(out, "data", "JUDD", "TROPHY"))
 except (OSError, KeyError, ValueError, struct.error, IndexError) as e: print("not found: trophy room furniture", e)
+try: q = (q or b"") + pieces(os.path.join(out, "data"))
+except (OSError, KeyError, ValueError, struct.error, IndexError) as e: print("not found: match and locker room pieces", e)
 if q: open(os.path.join(out, "pic", "SPRITES"), "wb").write(q)
 print(f"PlayStation: {count} files, {made} screens")

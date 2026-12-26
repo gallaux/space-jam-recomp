@@ -31,7 +31,7 @@ typedef struct {
     const char *save_dir;   /* what the game writes */
     int verbose;
     int test_movie;         /* tests: play movie N-1 in place of the first one */
-    int virtual_files;      /* online: what the game writes stays in memory, and the date is the same for all */
+    int virtual_files; long long date;      /* online: what the game writes stays in memory, and the date is the same for all */
 } RtConfig;
 extern RtConfig rt_cfg;
 int load_le_image(const char *path, uint32_t *entry, uint32_t *stack);
@@ -77,7 +77,8 @@ int game_left(int *code);          /* the game has ended itself */
 void game_restart(int to_menu);     /* at the end of this frame the game starts over; to_menu: hurry to the main menu, unseen */
 /* which of the game's animations are pictures of controllers (enhance.c shows others in their place) */
 #define PAD_PICTURES 8
-typedef struct { int slot, set, number, colour; } PadPicture;        /* colour: 1 red, 2 yellow, 3 green, 4 blue; 0 = unused */
+typedef struct { int slot, set, number, colour; } PadPicture;        /* colour: 1 cyan, 2 red, 3 yellow, 4 green; 0 = unused */
+extern const uint8_t player_colour[5][3];           /* the PlayStation's (CIRCLES.HUF), by that number */
 extern PadPicture pad_picture[PAD_PICTURES];
 int game_quick(void);               /* 1 while it hurries */
 void dos_forget_files(void);
@@ -105,9 +106,18 @@ uint32_t cheats_now(void);
 extern uint32_t cheats;                            /* one bit each, in the order of settings.c */
 /* minigames.c */
 enum { MINI_SHOOTOUT = 1, MINI_HALL, MINI_RACE, MINI_LOCKER, MINI_ESSENCE, MINI_TROPHY };
+/* the game's own options (sj.cfg), shown in our menu */
+enum { GAME_TYPE, GAME_MINI, GAME_MINUTES, GAME_GOALTEND, GAME_LEVEL, GAME_SPEAKER, GAME_MUSIC, GAME_SFX, NOPTION };
+int game_option(int o);                             /* -1 = not known yet */
+void game_option_set(int o, int v);
+void dos_save_file(const char *name, const void *data, size_t n);
+void sound_music_volume(int before, int now);
+extern int options_wanted;                          /* "Options" was chosen on the main menu */
 extern int minigame_wanted, minigame_online;         /* now; as the first game of an online match (0 = a match) */
 extern int16_t minigame_people[2];                  /* who plays, 1 to 4, of a team with several people */
 extern const char *const minigame_name[6];
+#define NO_LOADING(c) ((c) >> 24 & 1u)                 /* no wait before a match: everybody's time must be the same */
+void loading_count(void);
 #define MINI_OF(c) ((int)((c) >> 21 & 7u))              /* in the number everybody online agrees on, above the cheats */
 void minigames_init(void);
 void minigames_frame(void);

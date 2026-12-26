@@ -29,7 +29,7 @@ using port::NetAddress;
 using port::UdpSocket;
 
 namespace {
-constexpr int kProtocol = 4, kMostMachines = 4, kMostSeats = 2, kMostAhead = 8, kInputs = 128, kHashEvery = 60;
+constexpr int kProtocol = 6, kMostMachines = 4, kMostSeats = 2, kMostAhead = 8, kInputs = 128, kHashEvery = 60;
 constexpr uint8_t kMagic[4] = {'S', 'J', 'N', 'P'};
 enum Kind : uint8_t { kHello = 1, kWelcome, kRefuse, kStart, kControls, kBye, kFind, kFound };
 using Controls = std::array<uint16_t, kMostSeats>;

@@ -3,6 +3,8 @@
  * Samples are read straight from the game's memory, as the sound card did, and voices advance with virtual time:
  * sound_mix() is called once per frame by the host with the number of samples that frame lasts. The game asks
  * "is this sound finished?", so the answer must not depend on the real sound card. cdecl: arguments on the stack. */
+#include <stdlib.h>
+#include <math.h>
 #include <stdio.h>
 #include <string.h>
 #include "cpu.h"
@@ -32,13 +34,14 @@ typedef struct {
 } Voice;
 static Voice voice[NVOICE];
 /* where the music and the spoken line are, for their better versions (enhance.c) */
-static struct { int track; uint32_t pos, idle; int bank, line; uint32_t said; } at = {-1};
+static struct { int track; uint32_t pos, idle; int bank, line; uint32_t said, menu, crowd, drums; } at = {-1};
 void sound_speech(int bank, int line) { at.bank = bank; at.line = line; at.said = 0; }
 
 static Voice *V(uint32_t h) {
     uint32_t i = (h - H_BASE) / 16;
     return h >= H_BASE && i < NVOICE && voice[i].used ? &voice[i] : NULL;
 }
+void sound_music_volume(int before, int now) { Voice *m = V(RD32(ADR_MUSIC_HANDLE)); int i; for (i = 0; i < NVOICE; i++) if (voice[i].used && (&voice[i] == m || (!voice[i].stream && !voice[i].loops && voice[i].vol == before))) voice[i].vol = now; }      /* the menus' music is an endless sound */
 static void init_voice(Voice *v) { memset(v, 0, sizeof *v); v->used = 1; v->status = ST_DONE; v->rate = 11025; v->vol = 127; v->pan = 64; v->loops = 1; }
 static uint32_t frame_bytes(const Voice *v) { return (v->stereo ? 2u : 1u) * (v->bits16 ? 2u : 1u); }
 
@@ -47,12 +50,27 @@ static int32_t sample(const Voice *v, uint32_t a, uint32_t i) {
     return v->sign ? (int8_t)RD8(a + i) * 256 : ((int32_t)RD8(a + i) - 128) * 256;
 }
 
+/* A match is mixed as the PlayStation's: there the crowd and the drums are 15.6 dB below the effects and the commentary 3.2 (its volumes less 20, squared, and the
+ * CD's half). On DOS all are as loud as the effects, only the drums are 8 below. Its crowd is 10.2 seconds long too, not 2.5. The volumes chosen in the menu still count. */
+#define CROWD_LEN 54962
+#define DRUMS_LEN 50304
+#define BED 0.166f
+static int endless(const Voice *v, uint32_t len) { return v->used && v->status == ST_PLAYING && !v->stream && !v->loops && v->frames[0] == len; }
+/* n frames of a PlayStation sound from the position `from` (in 1/44100 s) on */
+static void add_sound(int32_t *acc, const int16_t *s, int len, double from, int n, float gain, int endless_) {
+    int i, l; for (i = 0; i < n; i++) {
+        double at_ = (from + i) * 15384 / SOUND_RATE; int q = (int)at_; float t = (float)(at_ - q), a, b, c, d; if (!endless_ && q >= len - 2) return;
+        a = s[(q + len - 1) % len]; b = s[q % len]; c = s[(q + 1) % len]; d = s[(q + 2) % len];
+        l = (int)((b + 0.5f * t * (c - a + t * (2 * a - 5 * b + 4 * c - d + t * (3 * (b - c) + d - a)))) * gain); acc[2 * i] += l; acc[2 * i + 1] += l;
+    }
+}
+
 void sound_mix(int16_t *out, int n) {
     static int32_t acc[2 * SOUND_MAX_FRAMES];
     static int16_t better[2 * SOUND_MAX_FRAMES];
     Voice *music = V(RD32(ADR_MUSIC_HANDLE));
     Voice *speech = V(RD32(ADR_SPEECH_HANDLE));
-    int replaced, said;
+    int replaced, said, match, crowd = 0, drums = 0; Voice *menu = NULL;
     int i, k;
     static int16_t line[2 * SOUND_MAX_FRAMES];
     if (n > SOUND_MAX_FRAMES) n = SOUND_MAX_FRAMES;
@@ -66,14 +84,26 @@ void sound_mix(int16_t *out, int n) {
         if (playing) at.pos += (uint32_t)n;
     }
     if (replaced && music->status == ST_PLAYING) for (i = 0; i < 2 * n; i++) acc[i] = better[i];
+    for (k = 0; k < NVOICE && !menu; k++) if (voice[k].used && voice[k].status == ST_PLAYING && !voice[k].stream && !voice[k].loops && voice[k].frames[0] == 110647) menu = &voice[k];      /* the 2.5 seconds of the menus */
+    if (menu) { if (!(music && music->status == ST_PLAYING) && enhance_menu_song(at.menu, menu->vol, better, sound_quiet ? 0 : n)) for (i = 0; i < 2 * n; i++) acc[i] += better[i]; else menu = NULL; at.menu += (uint32_t)n; }
+    for (k = 0; k < NVOICE; k++) { if (endless(&voice[k], DRUMS_LEN)) drums = 1; if (endless(&voice[k], CROWD_LEN)) crowd = 1; }
+    match = drums && enhance_use[1]; if (!crowd) at.crowd = 0; if (!drums) at.drums = 0;
     said = speech && speech->status == ST_PLAYING && at.bank && enhance_speech(at.bank, at.line, at.said, speech->vol, line, sound_quiet ? 0 : n);
     if (speech && speech->status == ST_PLAYING) at.said += (uint32_t)n;
-    if (said) for (i = 0; i < 2 * n; i++) acc[i] += line[i];
+    if (said) for (i = 0; i < 2 * n; i++) acc[i] += match ? line[i] * 69 / 100 : line[i];
     for (k = 0; k < NVOICE; k++) {
         Voice *v = &voice[k];
         uint64_t step = ((uint64_t)v->rate << 32) / SOUND_RATE;
         int32_t gl = v->vol * (v->pan > 64 ? 127 - v->pan : 64) / 64, gr = v->vol * (v->pan < 64 ? v->pan : 64) / 64;
         if (!v->used || v->status != ST_PLAYING) continue;
+        if (match && v == speech) { gl = gl * 69 / 100; gr = gr * 69 / 100; }
+        if (match && !v->stream) {
+            const int16_t *ps; int len, number = v->frames[0] == CROWD_LEN && !v->loops ? 6 : v->frames[0] == DRUMS_LEN && !v->loops ? 18 : v->frames[0] == 26830 && v->rate == 11025 ? 4 : v->frames[0] == 19323 && v->rate == 11025 ? 10 : -1;
+            float gain = number == 6 ? BED * (float)v->vol / 127 : number == 18 ? BED * (float)v->vol / 50 : (float)v->vol / 127;
+            if (v->frames[0] == 10117) gl = gr = gl * 53 / 100;                  /* the shoes */
+            if (number >= 0) { if ((ps = enhance_match_sound(number, &len))) { add_sound(acc, ps, len, number == 6 ? at.crowd : number == 18 ? at.drums : (double)v->pos / 4294967296.0 * SOUND_RATE / v->rate, n, gain, number == 6 || number == 18); gl = gr = 0; } else gl = gr = (int)(gain * 127); }
+        }
+        if (menu && !v->stream && !v->loops && v->frames[0] == CROWD_LEN) gl = gr = 0;        /* the crowd there is another 2.5 seconds over and over */
         for (i = 0; i < n; i++) {
             uint32_t b = v->stream ? v->play : 0, f = (uint32_t)(v->pos >> 32), f2, a;
             int32_t t = (int32_t)(v->pos >> 17 & 0x7fff), l, r;
@@ -91,10 +121,12 @@ void sound_mix(int16_t *out, int n) {
                 l = sample(v, a, 2 * f); l += (sample(v, a, 2 * f2) - l) * t >> 15;
                 r = sample(v, a, 2 * f + 1); r += (sample(v, a, 2 * f2 + 1) - r) * t >> 15;
             } else { l = sample(v, a, f); l += (sample(v, a, f2) - l) * t >> 15; r = l; }
-            if (!(replaced && v == music) && !(said && v == speech)) { acc[2 * i] += l * gl / 127; acc[2 * i + 1] += r * gr / 127; }      /* the voice still advances: the game must not notice */
+            if (v != menu && !(replaced && v == music) && !(said && v == speech)) { acc[2 * i] += l * gl / 127; acc[2 * i + 1] += r * gr / 127; }      /* the voice still advances: the game must not notice */
             v->pos += step;
         }
     }
+    if (match) for (i = 0; i < 2 * n; i++) acc[i] = acc[i] * 185 / 256;      /* its effects are at 0.72: room for several at once */
+    if (crowd) at.crowd += (uint32_t)n; if (drums) at.drums += (uint32_t)n;
     for (i = 0; i < 2 * n; i++) out[i] = (int16_t)(acc[i] > 32767 ? 32767 : acc[i] < -32768 ? -32768 : acc[i]);
 }
 

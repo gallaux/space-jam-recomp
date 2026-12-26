@@ -1,4 +1,4 @@
-/* Network Play: the DOS game's own entrance to its IPX play, which no machine has today. Drawn with the game's backdrop, its
+/* Online Play, on the main menu where the game had its options (those are in our own menu now). The game's own Network Play was for IPX, which no machine has today. Drawn with the game's backdrop, its
  * lettering and its sounds, from inside the game. */
 #include <stdio.h>
 #include <string.h>
@@ -15,7 +15,7 @@ char online_name[16] = "PLAYER", online_address[64]; int online_people = 1, onli
 #define BACKDROP RD32(G(0x1521a8u))
 #define FONT RD32(G(0x138edcu))
 #define BUFFER RD32(G(0x138704u))                   /* where screens are put together */
-enum { GOLD, DIM, RED, YELLOW, GREEN, BLUE, NCOLOUR };      /* the lettering's 16 shades, in other colours: palette 0x80, and 16 n, which the backdrop leaves free */
+enum { GOLD, DIM, RED, YELLOW, GREEN, CYAN, NCOLOUR };      /* the lettering's 16 shades, in other colours: palette 0x80, and 16 n, which the backdrop leaves free */
 #define SHADE(colour) ((colour) ? 16 * (colour) : 0x80)
 
 static uint32_t glyph(int c) {                      /* the lettering has A to Z and 0 to 9 */
@@ -48,13 +48,13 @@ static void write_at(int x, int y, int colour, const char *s) {
 static void centre(int y, int colour, const char *s) { write_at((320 - width(s)) / 2, y, colour, s); }
 
 static void palette(void) {
-    static const int mix[NCOLOUR][3] = {{256, 256, 256}, {120, 90, 190}, {256, 110, 90}, {256, 256, 256}, {110, 256, 90}, {90, 150, 420}};
+    static const int mix[NCOLOUR][3] = {{256, 256, 256}, {120, 90, 190}, {256, 110, 90}, {256, 256, 256}, {110, 256, 90}, {90, 262, 238}};
     int c, i, k;
     R(0) = RD32(BACKDROP + 4); R(2) = 0; R(3) = 0x100; FN(F_00028554, 0x4af8d);
     R(0) = RD32(RD32(RD32(FONT + 0x10)) + 4); R(2) = 0x80; R(3) = 0x10; FN(F_00028554, 0x4afa9);
     for (c = 1; c < NCOLOUR; c++) for (i = 0; i < 16; i++) {
         const uint8_t *g = vga_dac + (0x80 + i) * 3; int light = (g[0] * 2 + g[1] * 3 + g[2]) / 6;
-        for (k = 0; k < 3; k++) { int v = (c == GREEN || c == BLUE ? light : g[k]) * mix[c][k] / 256; if (c == BLUE && k == 0) v = light / 3; if (c == RED && k == 2) v = light / 4; if (c == DIM) v = light * (k == 0 ? 200 : k == 1 ? 175 : 330) / 256 + 6; vga_dac[(SHADE(c) + i) * 3 + k] = (uint8_t)(v > 63 ? 63 : v); }
+        for (k = 0; k < 3; k++) { int v = (c == GREEN || c == CYAN ? light : g[k]) * mix[c][k] / 256; if (c == CYAN && k == 0) v = light * 95 / 256; if (c == RED && k == 2) v = light / 4; if (c == DIM) v = light * (k == 0 ? 200 : k == 1 ? 175 : 330) / 256 + 6; vga_dac[(SHADE(c) + i) * 3 + k] = (uint8_t)(v > 63 ? 63 : v); }
     }
 }
 static void backdrop(void) { R(0) = BACKDROP; R(2) = R(3) = 0; FN(F_0002718c, 0x4afb7); }
@@ -123,7 +123,7 @@ static const char *game_name(int g) {               /* 0 = a match */
 }
 /* the room where players meet, hosting or joining: 1 = the match begins */
 static int lobby(int hosting, const char *address) {
-    static const int colour[4] = {RED, YELLOW, GREEN, BLUE};
+    static const int colour[4] = {CYAN, RED, YELLOW, GREEN};
     NetOptions o; NetPlayer who[4]; char line[120], where[2][90]; int n, i, r, b; unsigned tick = 0;
     memset(&o, 0, sizeof o); o.hosting = hosting; o.people = online_people; o.delay = 1; o.forward = online_forward; o.address = address; o.name = online_name;
     if (!net_open(&o, rt_cfg.cd_dir)) { split_notice(net_text()); net_close(); return 0; }
@@ -175,7 +175,7 @@ static void in_match(void) {                        /* Network Play during an on
     held = ~0u;
     for (;;) {
         int b = buttons(&who);
-        backdrop(); centre(16, GOLD, "NETWORK PLAY"); snprintf(mini, sizeof mini, "MINI-GAME: < %s >", game_name(g)); item[1] = mini;
+        backdrop(); centre(16, GOLD, "ONLINE PLAY"); snprintf(mini, sizeof mini, "MINI-GAME: < %s >", game_name(g)); item[1] = mini;
         for (i = 0; i < 3; i++) centre(74 + 20 * i, i == at ? GOLD : DIM, item[i]);
         if (b & (B_UP | B_DOWN)) { at = (at + (b & B_UP ? 2 : 1)) % 3; noise(0x16); }
         if (at == 1 && b & (B_LEFT | B_RIGHT)) { g = (g + (b & B_LEFT ? 4 : 0)) % 6 + 1; noise(0x16); }
@@ -186,8 +186,7 @@ static void in_match(void) {                        /* Network Play during an on
     }
 }
 
-/* int start_network(void): 0 = back to the main menu */
-void F_0004af3c(void) {
+static void online_play(void) {
     static const char *const item[] = {"HOST A GAME", "JOIN A GAME", NULL, NULL, "BACK"}; const char *it[5]; char name[60], people[60];
     int at = 0, r, turn, start = 0;
     FN(F_0004ae14, 0x4af4f); palette(); FN(F_00017e60, 0x1c74a);
@@ -195,8 +194,8 @@ void F_0004af3c(void) {
     else {
         held = ~0u;
         while (!start) {
-            memcpy(it, item, sizeof it); snprintf(name, sizeof name, "NAME: %s", online_name); snprintf(people, sizeof people, "PLAYERS AT THIS PC: %d", online_people); it[2] = name; it[3] = people;
-            backdrop(); centre(16, GOLD, "NETWORK PLAY"); r = choose(it, 5, &at, 56, 20, &turn); centre(178, DIM, "UP TO FOUR PLAYERS"); show();
+            { int j; for (j = 0; j < 5; j++) it[j] = item[j]; } snprintf(name, sizeof name, "NAME: %s", online_name); snprintf(people, sizeof people, "PLAYERS AT THIS PC: %d", online_people); it[2] = name; it[3] = people;
+            backdrop(); centre(16, GOLD, "ONLINE PLAY"); r = choose(it, 5, &at, 56, 20, &turn); centre(178, DIM, "UP TO FOUR PLAYERS"); show();
             if (at == 3 && (turn || r == 3)) { online_people = 3 - online_people; if (r != 3) noise(0x16); }
             if (r == 0) start = lobby(1, NULL); else if (r == 1) start = join(); else if (r == 2) type("YOUR NAME", "LETTERS AND NUMBERS", online_name, 13); else if (r == 4 || r == -1) break;
             if (r == 0 || r == 1) held = ~0u;
@@ -205,5 +204,13 @@ void F_0004af3c(void) {
     FN(F_00017e84, 0x10067);
     if (start) { game_restart(0); for (;;) show(); }                                  /* the match begins from the game's own beginning, on every machine */
     R(0) = RD32(G(0xb4fb0u)); R(2) = 0; R(3) = 0xfa00; FN(F_0001d900, 0x4b019);
-    R(0) = 0; RET(0);
+}
+void F_0001e7b0(void) { online_play(); R(0) = 0; RET(0); }
+void F_0004af3c(void) { R(0) = 0; RET(0); }         /* never reached: see below */
+/* int main_menu_input(short *at): 1 = chosen. The fourth, once Network Play, opens our menu, and the main menu stays. */
+void F_0001d53c(void) {
+    uint32_t at = R(0), v, back; int d, who = 0; Cpu keep; F_0001d53c_orig(); if ((int16_t)R(0) != 1 || RD16(at) != 3 || RD32(G(0x13888cu))) return;
+    keep = cpu; back = last_ret;
+    for (d = 1; d <= 7 && !who; d++) if (d != 5) { R(0) = (uint32_t)d; FN(F_000187b6, 0x229c4); v = R(0); if (v & (d <= 4 ? 0x40u : 0x70u)) who = d; }
+    cpu = keep; last_ret = back; R(0) = 0; if (!sound_quiet && (!net_on() || (who && net_player_here(who - 1)))) options_wanted = 1;
 }

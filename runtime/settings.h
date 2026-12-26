@@ -2,10 +2,11 @@
 #pragma once
 #include <SDL.h>
 #include <stdint.h>
-enum { S_FILTER, S_SCALING, S_SHAPE, S_WHOLE, S_FULLSCREEN, S_VSYNC, S_PICTURES, S_MUSIC, S_SPEECH, S_VOLUME, S_PADS, S_WIDE, S_UPSCALE, S_LETTERS, S_SHADOWS, S_OUTLINES, S_CHEAT, NSETTING = S_CHEAT + 17 };
+enum { S_FILTER, S_SCALING, S_SHAPE, S_WHOLE, S_FULLSCREEN, S_VSYNC, S_PICTURES, S_MUSIC, S_SPEECH, S_VOLUME, S_PADS, S_WIDE, S_UPSCALE, S_LETTERS, S_SHADOWS, S_OUTLINES, S_ROCKET, S_CAR, S_SONG, S_LOADING, S_CHEAT, NSETTING = S_CHEAT + 17 };
 extern int setting[NSETTING];
 enum { ACT_UP, ACT_RIGHT, ACT_DOWN, ACT_LEFT, ACT_PASS, ACT_SHOOT, ACT_TURBO, ACT_SWITCH, NACT };      /* the game's own order */
-extern int key_bind[2][NACT];                           /* SDL scancode, or 0 = as in the game's Controller Config */
+#define NKEYS 4                                         /* people at the keyboard */
+extern int key_bind[NKEYS][NACT];                           /* SDL scancode, or 0 = as in the game's Controller Config */
 enum { BTN_PASS, BTN_SHOOT, BTN_TURBO, BTN_SWITCH, BTN_PAUSE, NBTN };
 #define BIND_TRIGGER 100                                /* + SDL axis; below: 1 + SDL button; 0 = the usual ones */
 extern int pad_bind[4][NBTN];
@@ -19,7 +20,7 @@ void host_apply(int s);                                 /* a setting changed */
 int host_key_of(int player, int action);                /* SDL scancode the game itself has for it */
 void host_to_menu(void);                                /* leave what is going on for the main menu */
 void host_menu_sound(int which);                        /* 0 = move, 1 = choose */
-enum { P_MAIN, P_DISPLAY, P_SOUND, P_CONTROLS, P_CHEATS, P_MINI, NPAGE };
+enum { P_MAIN, P_GAME, P_DISPLAY, P_SOUND, P_CONTROLS, P_CHEATS, P_MINI, NPAGE };
 typedef struct { int page; const char *title, *text; const char *const *choices; } Feature;       /* no choices: off or on */
 extern const Feature feature[NSETTING];
 /* the menu (game_menu.c) */
@@ -36,3 +37,9 @@ int menu_mouse(int what, float x, float y);
 int menu_capturing(void);                               /* 0, 1 = a key, 2 = a controller button */
 void menu_captured(int code);                           /* what was pressed; 0 = given up */
 void menu_draw(uint32_t *rgba, int w, int h);
+const uint32_t *menu_board(int w, int h, int *x, int *y, int *bw, int *bh);
+void menu_television(const uint32_t *rgba);
+/* how a filter shows the rectangle x y w h of the window W H: from where each pixel comes (across and down, 1/16 pixels), and how bright GLASS_LIGHT is there */
+#define GLASS_LIGHT 200
+typedef struct { int x, y, w, h, W, H, lines_w; int16_t *from; uint32_t *light; } Glass;
+void menu_glass(const Glass *g);                        /* for what is written from now on; NULL: as it is */

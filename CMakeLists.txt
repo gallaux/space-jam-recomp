@@ -5,7 +5,7 @@ set(CMAKE_C_STANDARD 11)
 set(CMAKE_CXX_STANDARD 17)
 file(GLOB GEN CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/build/gen/*.c)
 set(RT runtime/cpu.c runtime/fpu.c runtime/loader.c runtime/machine.c runtime/dos.c runtime/overrides.c runtime/tasks.c runtime/coro.c
-       runtime/clock.c runtime/input.c runtime/sound.c runtime/game.c runtime/enhance.c runtime/str.c runtime/snap.c runtime/online_ui.c runtime/wide.c runtime/courts.c runtime/sprites.c runtime/minigames.c
+       runtime/clock.c runtime/input.c runtime/sound.c runtime/game.c runtime/enhance.c runtime/str.c runtime/snap.c runtime/online_ui.c runtime/wide.c runtime/match_art.c runtime/main_menu.c runtime/courts.c runtime/sprites.c runtime/minigames.c
        runtime/net.cpp third_party/cps2recomp/udp_socket.cpp)
 if(MSVC)
   enable_language(ASM_MASM)

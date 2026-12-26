@@ -44,6 +44,7 @@ Other changes need only the compiler (`build.bat`, or `cmake --build build/out`)
 
 Runs without a window, writes a picture every EVERY frames to OUT and prints a checksum. Same checksum = same game.
 Keys are PC scancodes in hexadecimal: `1100:1c` presses Enter at frame 1100.
+`pads:f` connects controllers (a mask), `keyed:c` says which of them are keyboard players 3 and 4, `p2:1500:8:40` holds bits 8 (`input.h`) of the second for 40 frames.
 
 | Option | |
 |---|---|

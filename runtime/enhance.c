@@ -66,6 +66,7 @@ static uint32_t *load_sat(const char *name) {
     free(d);
     return o;
 }
+uint32_t *enhance_screen(const char *name) { return on ? load_sat(name) : NULL; }
 static int far_apart(uint32_t a, uint32_t b) {       /* largest channel difference */
     int m = 0, s; for (s = 0; s < 24; s += 8) { int d = abs((int)(a >> s & 255) - (int)(b >> s & 255)); if (d > m) m = d; }
     return m;
@@ -208,7 +209,7 @@ static int picture(uint32_t *out, const uint8_t *v) {
 /* ------------------------------------------------------------------ loading
  * Before a match the DOS game is black for some three seconds, from when it opens its players. The PlayStation shows a picture
  * meanwhile (tools/psx.py), where the ray gun's tube fills with time from below: 6 x 95 pixels, colour 0, 150, 150. */
-#define LOAD_TIME 3000000                           /* microseconds */
+#define LOAD_TIME 2500000                           /* microseconds */
 static uint32_t *loading_px; static uint64_t loading_from; static int loading_shown;
 static int trophy_on, bare_found, missed;
 static int ends(const char *name, const char *f) { size_t n = strlen(name), k = strlen(f), i; if (n < k) return 0; for (i = 0; i < k; i++) if ((name[n - k + i] | 32) != (f[i] | 32)) return 0; return 1; }
@@ -218,7 +219,7 @@ void loading_file(const char *name) {
 }
 static int loading_picture(uint32_t *out) {
     const uint8_t *v = M + VGA_BASE; int i, x, y, lit = 0, up; int64_t t = (int64_t)(clock_now() - loading_from);
-    if (!loading_from || !loading_px) return 0;
+    if (!loading_from || !loading_px || NO_LOADING(cheats_now())) return 0;
     for (i = 0; i < 64000; i += 7) lit += (now_pal[v[i]] & 0xf8f8f8) != 0;
     if (t < 0 || t > 3 * LOAD_TIME || (lit > 40 && loading_shown)) { loading_from = 0; return 0; }
     if (lit > 40) return 0;                         /* the screen before is still there */
@@ -266,7 +267,7 @@ static int trophy_picture(uint32_t *out) {
 
 /* ------------------------------------------------------------------ music
  * Saturn CD tracks: 15 is the DOS game's track 3 in real stereo, 14 its track 2 in a fuller stereo mix, 10 its track 0 (a
- * mini-game's). The DOS game has no song during matches, only crowd and commentary. 2 to 8 are speech. */
+ * mini-game's). The DOS game has no song during matches, only drums, crowd and commentary. 2 to 8 are speech. */
 typedef struct { int cd; int gain; } Song;                    /* gain in 1/256, to the DOS tracks' loudness */
 static FILE *song;
 static int song_track = -1, song_gain; static uint32_t song_len, song_at;
@@ -298,6 +299,55 @@ int enhance_music(int track, uint32_t pos, int vol, int16_t *add, int n) {
     for (i = 0; i < 2 * got; i++) { int v = add[i] * vol / 127 * song_gain / 256; add[i] = (int16_t)(v > 32767 ? 32767 : v < -32768 ? -32768 : v); }
     for (; i < 2 * n; i++) add[i] = 0;
     return 1;
+}
+
+/* The menus have a sound of 2.5 seconds, over and over. Every song of the game is in sound/music.snd, one WAV file after the other, and in
+ * stereo on the Saturn disc: one of them is played instead. */
+int menu_song; static char music_snd[700];
+int enhance_menu_song(uint32_t pos, int vol, int16_t *add, int n) {
+    static const uint8_t dos[5] = {1, 4, 3, 2, 0}, cd[5] = {16, 13, 15, 14, 10}; static FILE *f; static int now = -1, channels; static uint32_t from, len, at; int i, got = 0, key;
+    if (menu_song < 0 || menu_song > 4 || !ready) return 0;
+    key = menu_song * 2 + (sdir[0] && on && enhance_use[1]);
+    if (key != now) {
+        char p[720]; uint8_t h[64]; if (f) fclose(f); f = NULL; now = key; len = 0;
+        if (key & 1) { snprintf(p, sizeof p, "%s/music/track%02d.wav", sdir, cd[menu_song]); if ((f = fopen(p, "rb"))) { fseek(f, 0, SEEK_END); channels = 2; from = 44; len = (uint32_t)(ftell(f) - 44) / 4; } }
+        if (!f && (f = fopen(music_snd, "rb"))) {
+            uint32_t where = 0; int k = 0, tries = 0; while (k <= dos[menu_song] && tries < 4096) {     /* one after the other, with a little between them */
+                fseek(f, (long)where, SEEK_SET); if (fread(h, 1, 48, f) < 48) break;
+                if (memcmp(h, "RIFF", 4)) { where++; tries++; continue; }
+                if (k++ == dos[menu_song]) { channels = h[22]; from = where + 44; len = RD32LE(h + 40) / (2u * (uint32_t)channels); break; } where += 8 + RD32LE(h + 4); tries = 0; }
+        }
+        at = ~0u; if (f && !len) { fclose(f); f = NULL; }
+    }
+    if (!f) return 0;
+    while (got < n) {
+        static int16_t in[2 * 4096]; uint32_t p = (pos + (uint32_t)got) % len, want = (uint32_t)(n - got); size_t r; if (want > len - p) want = len - p; if (want > 4096) want = 4096;
+        if (p != at) fseek(f, (long)(from + p * 2u * (uint32_t)channels), SEEK_SET);
+        if (!(r = fread(in, 2u * (size_t)channels, want, f))) break;
+        for (i = 0; i < (int)r; i++) { int l = in[i * channels], q = in[i * channels + channels - 1]; add[2 * (got + i)] = (int16_t)(l * vol / 127); add[2 * (got + i) + 1] = (int16_t)(q * vol / 127); }
+        got += (int)r; at = p + (uint32_t)r;
+    }
+    for (i = 2 * got; i < 2 * n; i++) add[i] = 0;
+    return 1;
+}
+
+/* The PlayStation's sounds of a match, VABS/BBALL: the first 23 have the numbers they have in the DOS version's GAME.SND. Its usual ADPCM, played at 15.4 kHz. */
+const int16_t *enhance_match_sound(int number, int *frames) {
+    static const int f[5][2] = {{0, 0}, {60, 0}, {115, -52}, {98, -55}, {122, -60}}; static struct { int16_t *px; int len, tried; } have_[23]; char p[700]; long nh = 0, nb = 0; uint8_t *h, *b;
+    if (!enhance_use[1] || number < 0 || number > 22) return NULL;
+    if (!have_[number].tried && pdir[0]) {
+        have_[number].tried = 1; snprintf(p, sizeof p, "%s/data/VABS/BBALL.VH", pdir); h = load(p, &nh); snprintf(p, sizeof p, "%s/data/VABS/BBALL.VB", pdir); b = load(p, &nb);
+        if (h && b && nh > 2600) {
+            long sizes = 32 + 2048 + 512L * (h[18] | h[19] << 8), at = 0, size, i; int k, p1 = 0, p2 = 0, o = 0; int16_t *px;
+            if (sizes + 512 <= nh) { for (k = 1; k <= number; k++) at += 8L * (h[sizes + 2 * k] | h[sizes + 2 * k + 1] << 8); size = 8L * (h[sizes + 2 * k] | h[sizes + 2 * k + 1] << 8);
+                if (size >= 16 && at + size <= nb && (px = malloc((size_t)size / 16 * 28 * sizeof *px))) {
+                    for (i = at; i + 16 <= at + size; i += 16) { int shift = b[i] & 15, m = b[i] >> 4; if (m > 4) m = 4; for (k = 0; k < 28; k++) {
+                        int c = b[i + 2 + k / 2] >> (k & 1) * 4 & 15, v = shift < 13 ? (c > 7 ? c - 16 : c) * 4096 >> shift : 0; v += (p1 * f[m][0] + p2 * f[m][1] + 32) >> 6; v = v > 32767 ? 32767 : v < -32768 ? -32768 : v; p2 = p1; p1 = v; px[o++] = (int16_t)v; } }
+                    have_[number].px = px; have_[number].len = o; } }
+        }
+        free(h); free(b);
+    }
+    *frames = have_[number].len; return have_[number].px;
 }
 
 /* ------------------------------------------------------------------ commentary
@@ -406,7 +456,6 @@ static void pads_init(const char *data_dir) {
 }
 /* art k, w pixels wide, its middle at cx and at line cy of 200, over the ENH_W x ENH_H picture; light: 256 = full */
 static void pad_draw(uint32_t *out, const uint8_t *a, int aw, int ah, int w, double cx, double cy, int colour, int light) {
-    static const uint8_t edge[5][3] = {{0}, {255, 40, 40}, {250, 230, 40}, {50, 230, 60}, {70, 120, 255}};
     int x, y, c; double sx = (double)aw / w, sy = sx / 5;       /* 1200 lines = 5 for each of 240 */
     int h = (int)(ah / sy), x0 = (int)(cx - w / 2.0 + 0.5), y0 = (int)(cy * 6 - h / 2.0);
     for (y = 0; y < h; y++) for (x = 0; x < w; x++) {
@@ -416,7 +465,7 @@ static void pad_draw(uint32_t *out, const uint8_t *a, int aw, int ah, int w, dou
         for (Y = (int)t; Y < b && Y < ah; Y++) for (X = (int)l; X < r && X < aw; X++) {
             const uint8_t *q = a + (Y * aw + X) * 4; double f = ((r < X + 1 ? r : X + 1) - (l > X ? l : X)) * ((b < Y + 1 ? b : Y + 1) - (t > Y ? t : Y));
             all += f; if (f <= 0 || !q[3]) continue;
-            for (c = 0; c < 3; c++) s[c] += f * (q[3] == 254 ? edge[colour][c] : q[c]);
+            for (c = 0; c < 3; c++) s[c] += f * (q[3] == 254 ? player_colour[colour][c] : q[c]);
             s[3] += f;
         }
         if (s[3] <= 0) continue;
@@ -427,20 +476,23 @@ static void pad_draw(uint32_t *out, const uint8_t *a, int aw, int ah, int w, dou
 }
 static int near_(double a) { return (int)(a + 0.5); }
 static int whole_picture(uint32_t *out);
+static uint32_t locker_room(int x, int y) { const Room *r = &room[NROOM - 1]; return r->px && x >= 0 && x < r->w && y >= 0 && y < r->h ? r->px[y * r->w + x] & 0xffffff : 0; }
 /* the picture shown, and the Saturn's small pictures over it */
 int enhance_picture(uint32_t *out) {
-    const uint8_t *v = M + VGA_BASE; int x, y, done = whole_picture(out);
-    int small, letters, him; if (!ready || vga_mode != 0x13 || movie_playing >= 0) return done;
-    small = enhance_use[0] && sprites_seen(v); letters = letters_seen(v); him = on && enhance_use[0] && star_seen(v); if (!small && !letters && !him) return done;
+    const uint8_t *v = M + VGA_BASE; int x, y, done, small, letters, him, ships, pads; if (ready && vga_mode == 0x13 && movie_playing < 0 && main_menu_picture(out)) return 1;
+    done = whole_picture(out); if (!ready || vga_mode != 0x13 || movie_playing >= 0) return done;
+    small = enhance_use[0] && sprites_seen(v); letters = letters_seen(v); him = on && enhance_use[0] && locker_seen(v); ships = enhance_use[0] && ships_seen(v); pads = !(enhance_pads == 1 ? pads_file : enhance_pads == 2 ? pads_saturn : NULL) && pads_seen(v); if (!small && !letters && !him && !ships && !pads) return done;
     if (!done) { read_pal(); for (y = 0; y < ENH_H; y++) for (x = 0; x < 320; x++) out[y * 320 + x] = now_pal[v[y / 6 * 320 + x]]; enhance_what = "small"; }
-    if (him) { read_pal(); star_paint(out, 320, ENH_H / 200, v, now_pal); }
+    if (him) { read_pal(); locker_paint(out, 320, ENH_H / 200, v, now_pal, locker_room); }
+    if (pads) { read_pal(); pads_paint(out, 320, ENH_H / 200, v, now_pal); }
+    if (ships) { read_pal(); ships_paint(out, 320, ENH_H / 200, v, now_pal); }
     if (small) sprites_paint(out, 320, ENH_H / 200, v, now_pal);
     if (letters) { read_pal(); letters_paint(out, 320, ENH_H / 200, v, now_pal); }
     return 1;
 }
 static int whole_picture(uint32_t *out) {
     static uint8_t v2[64000]; const uint8_t *v = M + VGA_BASE; int i, j, n = 0, same = 0, x, y, r, light = 0;
-    struct { int k, w, colour; double cx, cy; } at[PAD_PICTURES];
+    struct { int k, w, colour, which; double cx, cy; } at[PAD_PICTURES];
     if ((enhance_pads == 1 ? pads_file : enhance_pads == 2 ? pads_saturn : NULL) && pads_back && vga_mode == 0x13 && movie_playing < 0) for (i = 0; i < PAD_PICTURES; i++) {
         const PadPicture *p = &pad_picture[i]; uint32_t s, o; int px, py, kind;
         if (!p->colour || p->slot < 0) continue;
@@ -448,10 +500,18 @@ static int whole_picture(uint32_t *out) {
         if ((int16_t)RD16(s + 6) != p->set || (int16_t)RD16(s + 8) != p->number) continue;                         /* over */
         o = RD32(s + 0x3e); if (o < 0x1000 || o > MEM_SIZE - 0x100) continue;
         px = (int16_t)RD16(o + 14); py = (int16_t)RD16(o + 16); if (py >= 200) continue;
-        at[n].colour = p->colour; kind = p->set == 27 ? 0 : p->number >> 2;                                       /* sizes: 4 the largest, 1 the smallest */
+        at[n].which = i; at[n].colour = p->colour; kind = p->set == 27 ? 0 : p->number >> 2;                                       /* sizes: 4 the largest, 1 the smallest */
         at[n].k = kind < 2; at[n].w = kind == 4 ? 92 : kind == 3 ? 78 : kind == 2 ? 64 : 52;
         at[n].cx = px + (kind == 4 ? 40 : kind == 3 ? 38.5 : kind == 2 ? 33 : kind ? 32 : 0); at[n].cy = py + (kind == 4 ? 32 : kind == 3 ? 31.5 : kind == 2 ? 33.5 : kind ? 36.5 : 0);
         n++;
+    }
+    if (n) {                                        /* the game moves one a frame before the picture shows it: until then it stays where it was */
+        static struct { double x, y; } was[PAD_PICTURES]; int all, there;
+        for (i = 0; i < n; i++) if (pad_picture[at[i].which].set == 0) {
+            double *wx = &was[at[i].which].x, *wy = &was[at[i].which].y; if (*wx == at[i].cx && *wy == at[i].cy) continue;
+            for (all = there = 0, y = near_(at[i].cy) - 8; y < near_(at[i].cy) + 8; y++) for (x = near_(at[i].cx) - 14; x < near_(at[i].cx) + 14; x++) if (x >= 0 && x < 320 && y >= 0 && y < 200) { all++; there += v[y * 320 + x] != pads_back[y * 320 + x]; }
+            if (*wx && all && there * 2 < all) { at[i].cx = *wx; at[i].cy = *wy; } else { *wx = at[i].cx; *wy = at[i].cy; }
+        }
     }
     if (n) {
         int corner = 1; for (i = 0; i < PAD_PICTURES; i++) if (pad_picture[i].colour && pad_picture[i].set == 0) corner = 0;
@@ -476,11 +536,12 @@ static int whole_picture(uint32_t *out) {
 }
 
 void enhance_init(const char *dir, const char *data_dir) {
-    int i, n = 0; ready = 1;
+    int i, n = 0; ready = 1; snprintf(music_snd, sizeof music_snd, "%s/SOUND/MUSIC.SND", data_dir);
     snprintf(sdir, sizeof sdir, "%s/saturn", dir); snprintf(pdir, sizeof pdir, "%s/psx", dir);
     if (!have(sdir, "data/AAAAAADF")) sdir[0] = 0;
     if (!have(pdir, "pic/TOONWIN")) pdir[0] = 0;
     fprintf(stderr, "[better] Saturn content: %s, PlayStation content: %s\n", sdir[0] ? "yes" : "no", pdir[0] ? "yes" : "no");
+    { uint32_t *back = load_sat("p:TITLE0"); main_menu_init(data_dir, back ? back : load_sat("s:DE")); }
     if (!sdir[0] && !pdir[0]) return;
     rooms_init(); pads_init(data_dir); courts_init(pdir, sdir); sprites_init(sdir); sprites_init(pdir); letters_init(pdir);
     for (i = 0; i < NSCR; i++) if (!load_screen(&scr[i], data_dir)) scr[i].px = NULL; else n++;

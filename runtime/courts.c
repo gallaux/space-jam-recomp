@@ -60,18 +60,38 @@ static void saturn(const char *dir, const char *name) {
     }
     free(b);
 }
+/* The arena is black under the first row of seats, on all three discs, and it looks like a hole between the people standing there. The concrete of the
+ * wall above (rows 128 to 145) goes on instead, in the dark. */
+#define HOLE 146
+#define HOLE_END 173
+#define BENCH 170
+static void fill_hole(Court *c) {
+    static uint8_t hole[1024]; int x, y; if (c->h < HOLE_END || c->w < 900 || c->w > 1024) return;
+    for (x = 0; x < c->w; x++) hole[x] = (x < 330 || x > c->w - 330) && !(c->rgb[(HOLE + HOLE_END) / 2 * c->w + x] & 0xf0f0f0);      /* not the judges' table in the middle */
+    for (x = 0; x < c->w; x++) if (hole[x]) for (y = HOLE; y < HOLE_END; y++) {
+        uint32_t *o = &c->rgb[y * c->w + x], s; int m = 190 - 80 * (y - HOLE) / (HOLE_END - HOLE); if (*o & 0xf0f0f0) continue;
+        { int r = (y - HOLE) % 18; if (r > 8) r = 17 - r; s = c->rgb[(HOLE - 5 - r) * c->w + (x < c->w / 2 ? x % 240 : c->w - 1 - (c->w - 1 - x) % 240)]; }
+        *o = 0xff000000u | (s >> 16 & 255) * (uint32_t)m >> 8 << 16 | ((s >> 8 & 255) * (uint32_t)m >> 8) << 8 | (s & 255) * (uint32_t)m >> 8;
+    }
+    /* The two benches: each of the people brings the piece they sit on, and none sits at the far ends, which only a wide picture shows. */
+    for (x = 0; x < c->w; x++) for (y = 0; y < 3; y++) {
+        static const uint32_t wood[3][4] = {{0xffbeb650u, 0xffb28138u, 0xffbeb650u, 0xff915924u}, {0xff915924u, 0xff65381cu, 0xff915924u, 0xffb28138u}, {0xffb28138u, 0xffb28138u, 0xff915924u, 0xffb28138u}};
+        uint32_t grain = ((uint32_t)(x / 2 + y * 31) * 2654435761u) >> 30; int k;
+        if (hole[x]) for (k = 0; k < 2; k++) c->rgb[((k ? BENCH : HOLE) + y) * c->w + x] = wood[y][grain];
+    }
+    c->filled = HOLE; c->filled_to = HOLE_END;
+}
 void courts_init(const char *ps, const char *sat) {
     static const char *const behind[] = {"BBBG", "COURTBG", "DOCKBG", "MMBG", "SNOWBG", "TOWNBG", "WATERBG", "WBBG", "WCBG"};
     static const char *const ground[] = {"BBCRT", "BGSCRT", "CINECRT8", "DDCRT", "DOCKCRT", "EFCRT", "FLCRT", "LBCRT", "MMCRT", "PLCRT", "PPCRT", "SNOWCRT", "SYCRT", "TDCRT", "TOURNCRT", "TOWNCRT", "WATERCRT", "WBCRT", "WCCOURT", "WCCRT", "YSCRT"};
     int i; char name[3];
-    /* The arena and its floors, and the moon, from Saturn: the PlayStation's arena ends in black, its moon is another picture. */
-    static const char *const elsewhere = " BBCRT DOCKCRT SNOWCRT TOWNCRT WATERCRT WBCRT WCCOURT ";
+    /* The moon from Saturn: the PlayStation's is another picture. */
     if (ps[0]) {
-        for (i = 0; i < 9; i++) { now = i == 1 || i == 3 ? 2 : 1; playstation(ps, behind[i], 0); }
-        for (i = 0; i < 21; i++) { char w[16]; snprintf(w, sizeof w, " %s ", ground[i]); now = strstr(elsewhere, w) ? 1 : 2; playstation(ps, ground[i], 1); }
+        for (i = 0; i < 9; i++) { now = i == 3 ? 2 : 1; { int was = n; playstation(ps, behind[i], 0); if (i == 1 && n > was) fill_hole(&all[n - 1].c); } }
+        for (i = 0; i < 21; i++) { now = strcmp(ground[i], "MMCRT") ? 1 : 2; playstation(ps, ground[i], 1); }
     }
     now = 0;
-    if (sat[0]) for (i = 'K' * 26 + 'R' - 'A'; i <= 'L' * 26 + 25; i++) { name[0] = (char)(i / 26); name[1] = (char)('A' + i % 26); name[2] = 0; saturn(sat, name); }
+    if (sat[0]) for (i = 'K' * 26 + 'R' - 'A'; i <= 'L' * 26 + 25; i++) { name[0] = (char)(i / 26); name[1] = (char)('A' + i % 26); name[2] = 0; { int was = n; saturn(sat, name); if (!strcmp(name, "KS") && n > was) fill_hole(&all[n - 1].c); } }
     courts_there = n > 0;
     if (n) fprintf(stderr, "[better] %d pictures of courts\n", n);
 }
@@ -94,5 +114,11 @@ static int find(const uint8_t *px, int w, int h, const uint8_t *pal, int floor, 
 }
 const Court *courts_find(const uint8_t *px, int w, int h, const uint8_t *pal, int floor) {
     int p = find(px, w, h, pal, floor, 0), s = p < 0 || all[p].take == 2 ? find(px, w, h, pal, floor, 1) : -1;
+    if (s < 0 && p >= 0 && floor && all[p].take) {      /* the PlayStation's floors stop short at the far edges, and miss the line there: those pixels stay the DOS ones */
+        Court *c = &all[p].c; int x, y; for (y = 0; y < c->h && y < h; y++) for (x = 0; x < c->w && x < w; x++) {
+            const uint8_t *q = pal + 3 * px[y * w + x]; uint32_t *o = &c->rgb[y * c->w + x]; int dos = (q[0] + q[1] + q[2]) * 4, own = (int)(*o >> 16 & 255) + (int)(*o >> 8 & 255) + (int)(*o & 255);
+            if ((x < 150 || x > c->w - 170) && ((own < 24 && dos > 40) || (dos > 560 && own < 200))) *o = 0;
+        }
+    }
     return s >= 0 ? &all[s].c : p >= 0 ? &all[p].c : NULL;
 }
