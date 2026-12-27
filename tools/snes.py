@@ -18,6 +18,7 @@ COLOURS = 0x87F827  # packed: 128 bytes for each player, the first 32 are theirs
 ANIMATIONS = 0xB8000
 TILE_BLOCKS = 0x8BCD
 MOVES = range(-36, 88)
+FEET = 20  # lines from the lowest of a pose, where its shadow can touch them
 STANDING = 81  # the face for the corner of the screen is its first pose
 
 Grid = list[list[int]]  # rows of colour numbers, 0 = nothing
@@ -145,17 +146,23 @@ def _put_together(pieces: list[tuple[int, int, Grid]]) -> Grid | None:
     return whole if any(map(any, whole)) else None
 
 
-def without_shadow(pose: Grid) -> Grid:
-    """It is dots that touch nothing."""
+def without_shadow(pose: Grid, black: int) -> Grid:
+    """It is dots, like the black squares of a chessboard: they touch nothing, or at the feet hang on to the figure
+    by one side."""
     height, width = len(pose), len(pose[0])
 
     def is_on(x: int, y: int) -> bool:
         return 0 <= x < width and 0 <= y < height and pose[y][x] != 0
 
-    def touches(x: int, y: int) -> bool:
-        return is_on(x - 1, y) or is_on(x + 1, y) or is_on(x, y - 1) or is_on(x, y + 1)
+    def touching(x: int, y: int) -> int:
+        return is_on(x - 1, y) + is_on(x + 1, y) + is_on(x, y - 1) + is_on(x, y + 1)
 
-    return [[c if c and touches(x, y) else 0 for x, c in enumerate(row)] for y, row in enumerate(pose)]
+    feet = max(y for y, row in enumerate(pose) if any(row)) - FEET
+
+    def is_shadow(x: int, y: int) -> bool:
+        return not touching(x, y) or (y > feet and pose[y][x] == black and touching(x, y) == 1)
+
+    return [[0 if is_shadow(x, y) else c for x, c in enumerate(row)] for y, row in enumerate(pose)]
 
 
 def stored(pose: Grid) -> bytes:
@@ -164,6 +171,8 @@ def stored(pose: Grid) -> bytes:
 
 def costume(rom: Rom, player: int, colours: bytes) -> bytes:
     """16 colours, how many poses, those, and the face."""
+    palette = b"".join(rgb(c) for (c,) in struct.iter_unpack("<H", colours))
+    black = min(range(1, 16), key=lambda c: sum(palette[3 * c : 3 * c + 3]))
     poses: dict[int, bytes] = {}
     for move in MOVES:
         for address in rom.poses_of_move(player + 1, move):
@@ -174,11 +183,10 @@ def costume(rom: Rom, player: int, colours: bytes) -> bytes:
             except IndexError:  # not a pose
                 pose = None
             if pose:
-                poses[address] = stored(without_shadow(pose))
+                poses[address] = stored(without_shadow(pose, black))
     face = rom.pose(rom.poses_of_move(player + 1, STANDING)[0])
     if not face:
         raise WrongDisc("a player without a face")
-    palette = b"".join(rgb(c) for (c,) in struct.iter_unpack("<H", colours))
     return palette + struct.pack("<H", len(poses)) + b"".join(poses.values()) + stored(face)
 
 

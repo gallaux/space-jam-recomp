@@ -8,6 +8,7 @@
 #include "enhance.h"
 #include "input.h"
 #include "str.h"
+#include "film.h"
 
 typedef struct {
     const char *file;
@@ -15,8 +16,9 @@ typedef struct {
     int first, last; /* the pictures to use of it; 0 = to the end */
 } Video;
 
-/* By the game's number. "That's all Folks!" opens the PlayStation's own credits: its last picture is held. */
-static const Video videos[] = {{NULL}, {"ALOGO", 0, 0, 0}, {"MOVI", -1, 0, 0}, {"CREDITSN", 0, 2, 86}};
+/* By the game's number. The first one is not picture for picture the same: film.c. "That's all Folks!" opens the
+ * PlayStation's own credits: its last picture is held. */
+static const Video videos[] = {{"LAVA", 0, 0, 0}, {"ALOGO", 0, 0, 0}, {"MOVI", -1, 0, 0}, {"CREDITSN", 0, 2, 86}};
 
 static Str *open_video(const Video *v) {
     char path[700];
@@ -47,10 +49,11 @@ int video_picture(uint32_t *out, const uint8_t *screen) {
         str_close(str);
         str = NULL;
         open = number;
-        if (psx_dir[0] && number > 0 && number < (int)(sizeof videos / sizeof *videos))
+        if (psx_dir[0] && number >= 0 && number < (int)(sizeof videos / sizeof *videos))
             str = open_video(&videos[number]);
     }
     if (!str || picture < 1 || all_black(screen)) return 0;
+    if (!number && (picture = film_picture()) < 0) return 0;
     picture += videos[number].offset;
     if (picture < videos[number].first) picture = videos[number].first;
     if (videos[number].last && picture > videos[number].last) picture = videos[number].last;

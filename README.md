@@ -30,6 +30,13 @@ PlayStation versions, shows more of the court, and lets four people play, also o
 | **Before a match, black in the original** | **Daffy's trophy room** |
 | ![Loading screen](docs/images/loading.jpg) | ![Trophy room](docs/images/trophy-room.jpg) |
 
+### Like on an old TV
+
+Nine filters, in F1 > Display or with F12. Two of them, up close:
+
+<p align="center"><img src="docs/images/crt-lottes.jpg" alt="CRT Lottes" width="854"><br><em>CRT Lottes</em></p>
+<p align="center"><img src="docs/images/crt-royale.jpg" alt="CRT Royale" width="854"><br><em>CRT Royale</em></p>
+
 ## Status
 
 | | |

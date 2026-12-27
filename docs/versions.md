@@ -15,6 +15,7 @@ The three games share their artwork and recordings. What differs is what each co
 | Marvin, the referee | **DOS** | Brighter. He turns to the ball and has a shadow, as on PlayStation: the DOS game leaves him looking right, and its shadow cannot be seen on the dark floor |
 | Locker room, its doors, pipes and what is behind them | **PlayStation** | Larger picture, its own colours. Bugs, the alien, the clock and the shoe stay the DOS version's |
 | Introduction videos | **PlayStation** | 320 x 240 in full colour, against 320 x 200 in 256 |
+| The film before a tournament | **PlayStation** | 30 seconds against 16, full colour, and dimmed behind the words. Online: DOS, as others may not have it |
 | Mini-game title cards | **PlayStation** (or Saturn) | 15-bit colour |
 | Players on the player selection | **DOS**, with **Saturn**'s shadows | The DOS figures have no shadow there and seem to float. The consoles have it in the picture, so it is cut out of theirs (12 poses from PlayStation). Without those discs the figure itself is laid flat. See-through (as dark as in matches) or solid: F1 > Looks > Shadows |
 | Main menu | **PlayStation** (or Saturn) | 15-bit colour. The dog with the television is only on DOS. Its buttons say Online Play and Options on every version |
@@ -79,8 +80,7 @@ Left out: Marvin, who would need a place on the team.
 | PlayStation: "Nice Try!" | A trophy room result that not even the PlayStation shows |
 | PlayStation: "Shoot The Lights Out!" | A draft of the Shoot Out title card |
 | PlayStation: save and load tournament, controller assignment | Made for memory cards and one kind of pad; the DOS screens and F1 > Controls do more |
-| PlayStation: "End of Game" | Shown nowhere, no such moment in the DOS game |
-| PlayStation: a longer tournament introduction | The DOS game has no moment for it |
+| PlayStation: "End of Game" | Not used on the PlayStation either: its program never loads it |
 | Saturn: gym with a plain floor | An unfinished drawing of the Shoot Out's place, with white edges |
 
 ## Not settled

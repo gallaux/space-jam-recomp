@@ -19,6 +19,7 @@
 #include "rt.h"
 #include "costumes.h"
 #include "enhance.h"
+#include "film.h"
 #include "input.h"
 #include "net.h"
 #include "online_ui.h"
@@ -381,17 +382,29 @@ typedef struct {
 } Option;
 
 static const Option options[] = {
-    {"-v", FLAG, &rt_cfg.verbose, 1},        {"-m", TEXT, &memory_file, 0},
-    {"--better", TEXT, &consoles, 0},        {"--check", FLAG, &snap_check, 1},
-    {"--cheats", NUMBER, &cheats, 0},        {"--costumes", FLAG, &costumes_on, 1},
-    {"--delay", NUMBER, &net.delay, 0},      {"--half", FLAG, &winning, WIN_BY_HALF_TIME},
-    {"--hash", FLAG, &hash_only, 1},         {"--letters", FLAG, &letters_on, 1},
-    {"--mini", NUMBER, &minigame_wanted, 0}, {"--outlines", FLAG, &outlines_on, 1},
-    {"--people", NUMBER, &net.people, 0},    {"--port", NUMBER, &net.port, 0},
-    {"--ps-pads", FLAG, &enhance_pads, 1},   {"--random", NUMBER, &random_players, 0},
-    {"--rewind", NUMBER, &rewind_every, 0},  {"--sat-pads", FLAG, &enhance_pads, 2},
-    {"--soft", FLAG, &outlines_on, 2},       {"--solid", FLAG, &shadows_solid, 1},
-    {"--wide", FLAG, &wide_on, 1},           {"--win", FLAG, &winning, WIN},
+    {"-v", FLAG, &rt_cfg.verbose, 1},
+    {"-m", TEXT, &memory_file, 0},
+    {"--better", TEXT, &consoles, 0},
+    {"--check", FLAG, &snap_check, 1},
+    {"--cheats", NUMBER, &cheats, 0},
+    {"--costumes", FLAG, &costumes_on, 1},
+    {"--delay", NUMBER, &net.delay, 0},
+    {"--film", FLAG, &film_wanted, 1},
+    {"--half", FLAG, &winning, WIN_BY_HALF_TIME},
+    {"--hash", FLAG, &hash_only, 1},
+    {"--letters", FLAG, &letters_on, 1},
+    {"--mini", NUMBER, &minigame_wanted, 0},
+    {"--outlines", FLAG, &outlines_on, 1},
+    {"--people", NUMBER, &net.people, 0},
+    {"--port", NUMBER, &net.port, 0},
+    {"--ps-pads", FLAG, &enhance_pads, 1},
+    {"--random", NUMBER, &random_players, 0},
+    {"--rewind", NUMBER, &rewind_every, 0},
+    {"--sat-pads", FLAG, &enhance_pads, 2},
+    {"--soft", FLAG, &outlines_on, 2},
+    {"--solid", FLAG, &shadows_solid, 1},
+    {"--wide", FLAG, &wide_on, 1},
+    {"--win", FLAG, &winning, WIN},
 };
 
 static int simple_option(const char *name, const char *next, int *used) {

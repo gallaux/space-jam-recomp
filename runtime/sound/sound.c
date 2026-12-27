@@ -15,6 +15,7 @@
 #include "console_sound.h"
 #include "enhance.h"
 #include "costumes.h"
+#include "film.h"
 #include "recomp_sj.h"
 
 #define ARG(n) RD32(SB(S_SS) + R(4) + 4 + 4 * (n))
@@ -26,6 +27,7 @@
 #define ADR_MUSIC_HANDLE  G(0x138df0u)
 #define ADR_SPEECH_HANDLE G(0x138df4u)
 #define ADR_MUSIC_TRACK   G(0xb5100u) /* word: track being played */
+#define ADR_VIDEO_VOLUME  G(0x13bb44u)
 #define NVOICE            24
 #define H_BASE            0x03a00000u /* handles are never dereferenced by the game */
 #define H_DRIVER          0x03a10000u
@@ -49,7 +51,7 @@ static struct {
     int track;
     uint32_t pos, idle;
     int bank, line;
-    uint32_t said, menu, crowd, drums;
+    uint32_t said, menu, crowd, drums, film;
 } at = {-1};
 
 void sound_speech(int bank, int line) {
@@ -101,10 +103,11 @@ static int endless(const Voice *v, uint32_t len) {
 }
 
 /* n frames of a PlayStation sound from the position `from` (in 1/44100 s) on */
-static void add_sound(int32_t *acc, const int16_t *s, int len, double from, int n, float gain, int endless_) {
+static void add_sound(int32_t *acc, const int16_t *s, int len, int rate, double from, int n, float gain,
+                      int endless_) {
     int i, l;
     for (i = 0; i < n; i++) {
-        double at_ = (from + i) * CONSOLE_RATE / SOUND_RATE;
+        double at_ = (from + i) * rate / SOUND_RATE;
         int q = (int)at_;
         float t = (float)(at_ - q), a, b, c, d;
         if (!endless_ && q >= len - 2) return;
@@ -123,6 +126,7 @@ void sound_mix(int16_t *out, int n) {
     static int16_t better[2 * SOUND_MAX_FRAMES];
     Voice *music = V(RD32(ADR_MUSIC_HANDLE));
     Voice *speech = V(RD32(ADR_SPEECH_HANDLE));
+    const int film = film_picture() >= 0;
     int replaced, said, gag, match, crowd = 0, drums = 0;
     Voice *menu = NULL;
     int i, k;
@@ -180,7 +184,7 @@ void sound_mix(int16_t *out, int n) {
         uint64_t step = ((uint64_t)v->rate << 32) / SOUND_RATE;
         int32_t gl = v->vol * (v->pan > 64 ? 127 - v->pan : 64) / 64, gr = v->vol * (v->pan < 64 ? v->pan : 64) / 64;
         if (!v->used || v->status != ST_PLAYING) continue;
-        if (hushed[k] || (gag && v == speech)) gl = gr = 0;
+        if (film || hushed[k] || (gag && v == speech)) gl = gr = 0;
         if (match && v == speech) {
             gl = gl * 69 / 100;
             gr = gr * 69 / 100;
@@ -198,7 +202,7 @@ void sound_mix(int16_t *out, int n) {
             if (v->frames[0] == 10117) gl = gr = gl * 53 / 100; /* the shoes */
             if (number >= 0 && !hushed[k]) {
                 if ((ps = console_match_sound(number, &len))) {
-                    add_sound(acc, ps, len,
+                    add_sound(acc, ps, len, CONSOLE_RATE,
                               number == 6    ? at.crowd
                               : number == 18 ? at.drums
                                              : (double)v->pos / 4294967296.0 * SOUND_RATE / v->rate,
@@ -253,6 +257,15 @@ void sound_mix(int16_t *out, int n) {
     if (match)
         for (i = 0; i < 2 * n; i++)
             acc[i] = acc[i] * 185 / 256; /* its effects are at 0.72: room for several at once */
+    if (!film)
+        at.film = 0;
+    else {
+        int len, rate;
+        const int16_t *s = film_sound(&len, &rate);
+        const float volume = (float)RD16(ADR_VIDEO_VOLUME) / 127;
+        if (s && !sound_quiet) add_sound(acc, s, len, rate, at.film, n, volume, 0);
+        at.film += (uint32_t)n;
+    }
     if (crowd) at.crowd += (uint32_t)n;
     if (drums) at.drums += (uint32_t)n;
     for (i = 0; i < 2 * n; i++) out[i] = (int16_t)(acc[i] > 32767 ? 32767 : acc[i] < -32768 ? -32768 : acc[i]);

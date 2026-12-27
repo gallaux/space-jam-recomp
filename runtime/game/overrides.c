@@ -7,6 +7,7 @@
 #include "pause_options.h"
 #include "sound.h"
 #include "costumes.h"
+#include "film.h"
 #include "net.h"
 #include "snap.h"
 #include "recomp_sj.h"
@@ -39,6 +40,8 @@ void F_00017e84(void) {
 /* void play_movie(int number, int): what is on screen, for the presentation layer (enhance.c) */
 int movie_playing = -1;
 static uint32_t movie_smk;
+#define SMK_PICTURES 12 /* in it: how many, and the one shown, from 0 */
+#define SMK_PICTURE  0x374
 
 void F_0001bfec(void) {
     int force = rt_cfg.test_movie;
@@ -49,7 +52,9 @@ void F_0001bfec(void) {
     movie_playing = (int)R(0);
     movie_smk = 0;
     if (rt_cfg.verbose) fprintf(stderr, "[movie] %d\n", movie_playing);
+    film_starts(movie_playing);
     F_0001bfec_orig();
+    film_ends();
     if (rt_cfg.verbose) fprintf(stderr, "[movie] %d ended\n", movie_playing);
     movie_playing = -1;
 }
@@ -74,6 +79,7 @@ static int any_pad;
 PadPicture pad_picture[PAD_PICTURES];
 
 void overrides_init(void) {
+    film_init();
     snap_region(&movie_playing, sizeof movie_playing);
     snap_region(&movie_smk, sizeof movie_smk);
     snap_region(&any_pad, sizeof any_pad);
@@ -118,9 +124,10 @@ void F_000187b6(void) {
 void F_00029d00(void) {
     movie_smk = RD32(R(4) + 4);
     F_00029d00_orig();
+    if (film_holds(RD32(movie_smk + SMK_PICTURE), RD32(movie_smk + SMK_PICTURES))) R(0) = 1;
 }
 
-int movie_frame(void) { return movie_playing >= 0 && movie_smk ? (int)RD32(movie_smk + 0x374) : -1; }
+int movie_frame(void) { return movie_playing >= 0 && movie_smk ? (int)RD32(movie_smk + SMK_PICTURE) : -1; }
 
 void movie_debug(void) {
     uint32_t a;
@@ -130,7 +137,7 @@ void movie_debug(void) {
     fprintf(stderr,
             "[movie] t=%.2f s frame %d of %d, ms clock %u, ticks %u; sound: bytes/s %u played %u queued %u "
             "since %u left %u buf %u want %u\n",
-            clock_now() / 1e6, movie_frame(), RD32(movie_smk + 12), RD32(G(0x11096cu)), RD32(G(0x110968u)),
+            clock_now() / 1e6, movie_frame(), RD32(movie_smk + SMK_PICTURES), RD32(G(0x11096cu)), RD32(G(0x110968u)),
             a ? RD32(a + 0x14) : 0, a ? RD32(a + 0x5c) : 0, a ? RD32(a + 0x74) : 0, a ? RD32(a + 0x78) : 0,
             a ? RD32(a + 0x10) : 0, a ? RD32(a + 0x40) : 0, a ? RD32(a + 0x20) >> 7 : 0);
 }

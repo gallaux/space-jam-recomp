@@ -96,6 +96,9 @@ SCENARIOS = {
     "tournament, improved": Scenario(
         12000, TO_TOURNAMENT + press(ENTER, *range(2400, 12000, 200)), [*BEST, "--win"], 60, "tournament"
     ),
+    "tournament film": Scenario(
+        5150, TO_TOURNAMENT + press(ENTER, *range(2300, 3100, 120)), [*BEST, "--film", "--rewind", "12"], 20
+    ),
     "credits": Scenario(28600, TO_TOURNAMENT + press(ENTER, *range(2400, 21400, 200)), [*BEST, "--win"], 150),
     # going back and running again, all the time
     "match, rewound": Scenario(9000, TO_MATCH, [*BEST, "--rewind", "12"], 0, "match"),

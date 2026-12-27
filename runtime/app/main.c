@@ -16,6 +16,7 @@
 #include "console_sound.h"
 #include "costumes.h"
 #include "enhance.h"
+#include "film.h"
 #include "net.h"
 #include "online_ui.h"
 #include "sound.h"
@@ -406,6 +407,7 @@ int main(int argc, char **argv) {
     snprintf(path, sizeof path, "%s/..", data_dir);
     if (!options.dos_only) enhance_init(path, data_dir);
     apply_all();
+    film_wanted = 1;
     script_open_pads();
     if (!options.mute) audio_open();
     return game_run(data_dir, options.save_dir);

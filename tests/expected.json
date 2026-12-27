@@ -29,7 +29,7 @@
  "match, costumes": {
   "game": "a692a338",
   "sound": "ae5a4799",
-  "pictures": "0fc930bc"
+  "pictures": "eed59677"
  },
  "match, improved": {
   "game": "63b94bfd",
@@ -82,6 +82,11 @@
  "tournament": {
   "game": "fe68d073",
   "sound": "38780fc1"
+ },
+ "tournament film": {
+  "game": "af048ed8",
+  "sound": "a1c4f365",
+  "pictures": "0773dc71"
  },
  "tournament, improved": {
   "game": "fe68d073",

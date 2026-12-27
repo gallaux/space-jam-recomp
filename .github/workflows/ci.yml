@@ -55,7 +55,7 @@ jobs:
       - run: cmake --build build/out -j 3
       - run: ctest --test-dir build/out --output-on-failure
   release:
-    # a tag v1.2 makes a release of the source. Never a program: it would contain the game.
+    # a tag v1.2.3 makes a release of the source, with docs/releases/v1.2.3.md as its text. Never a program: it would contain the game.
     if: startsWith(github.ref, 'refs/tags/v')
     needs: [windows, mac]
     runs-on: ubuntu-latest
@@ -64,6 +64,6 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v7
-      - run: gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes --notes "Source only. Build it with your own disc, see the README."
+      - run: gh release create "$GITHUB_REF_NAME" --verify-tag --title "Space Jam Recomp $GITHUB_REF_NAME" --notes-file "docs/releases/$GITHUB_REF_NAME.md"
         env:
           GH_TOKEN: ${{ github.token }}

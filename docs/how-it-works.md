@@ -24,7 +24,7 @@ In `picture/`:
 |---|---|
 | `enhance.c` | decides which of these shows a screen |
 | `consoles.c` | reads the pictures of the consoles' discs |
-| `backgrounds.c`, `rooms.c`, `trophy_room.c`, `loading.c`, `videos.c`, `credits.c`, `main_menu.c` | whole screens |
+| `backgrounds.c`, `rooms.c`, `trophy_room.c`, `loading.c`, `videos.c`, `film.c` (before a tournament), `credits.c`, `main_menu.c` | whole screens |
 | `sprites.h` | small pictures of menus and mini-games, and which file does which; `sprites.inc`: which DOS picture is which console's |
 | `match.h` | matches: widescreen, courts, marks, pause, and which file does which |
 | `costumes.c`, `costumes.inc` | which SNES picture stands for which, and where the ball is held in dunks |
@@ -82,6 +82,7 @@ Keys are PC scancodes in hexadecimal: `1100:1c` presses Enter at frame 1100.
 | `--mini N` | mini-game 1 to 6 (`rt.h`) |
 | `--letters` | PlayStation lettering |
 | `--costumes` | B-Ball costumes on |
+| `--film` | the PlayStation's film before a tournament: the match begins later |
 | `--win`, `--half` | win every match, or go through half-time first |
 | `--poke FRAME:ADDRESS:VALUE` | change the game's memory |
 | `-m FILE` | write all memory at the end |
