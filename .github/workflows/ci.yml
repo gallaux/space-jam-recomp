@@ -82,11 +82,15 @@ jobs:
           sudo apt-get update -q
           sudo apt-get install -qy libasound2-dev libpulse-dev libpipewire-0.3-dev libx11-dev libxext-dev libxrandr-dev \
             libxcursor-dev libxi-dev libxss-dev libxkbcommon-dev libwayland-dev wayland-protocols libdecor-0-dev \
-            libgl1-mesa-dev libegl1-mesa-dev libdrm-dev libgbm-dev libudev-dev libdbus-1-dev desktop-file-utils
+            libgl1-mesa-dev libegl1-mesa-dev libdrm-dev libgbm-dev libudev-dev libdbus-1-dev desktop-file-utils \
+            xvfb libgl1-mesa-dri
       - name: SDL2
         if: runner.os != 'Windows'
         run: sh packaging/sdl.sh "$PWD/build/sdl"
-      - run: python packaging/release.py ${{ matrix.system }} "${{ github.ref_type == 'tag' && github.ref_name || 'test' }}" build/release ${{ runner.os != 'Windows' && '--sdl build/sdl' || '' }}
+      - name: TV filters
+        if: runner.os == 'Linux'
+        run: sh packaging/filters.sh "$PWD/build/filters"
+      - run: python packaging/release.py ${{ matrix.system }} "${{ github.ref_type == 'tag' && github.ref_name || 'test' }}" build/release ${{ runner.os != 'Windows' && '--sdl build/sdl' || '' }} ${{ runner.os == 'Linux' && '--filters build/filters' || '' }}
       - name: Try it
         run: |
           mkdir "$RUNNER_TEMP/a player" && cd "$RUNNER_TEMP/a player"

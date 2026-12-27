@@ -1,13 +1,11 @@
-"""Put a download together, with everything it needs to make the game: release.py SYSTEM VERSION OUT [--sdl FOLDER]
-
-SYSTEM: windows-x64, linux-x64, linux-arm64, macos-arm64 or macos-x64.
-FOLDER: SDL2, as `cmake --install` leaves it (Linux and Mac).
+"""Put a download together, with everything it needs to make the game: release.py SYSTEM VERSION OUT
 
 Runs on GitHub (.github/workflows/ci.yml). Nothing from the game is in it, nor can be: check_clean.py ran before.
 """
 
 from __future__ import annotations
 
+import argparse
 import hashlib
 import io
 import os
@@ -208,19 +206,17 @@ def put_libraries(folder: Path) -> None:
     print(f"libraries: {size / 1e6:.0f} MB")
 
 
-def put_filters(system: str, out: Path) -> None:
-    part = PARTS[system][3]
-    if not part:
+def put_filters(system: str, out: Path, built: Path | None) -> None:
+    if system.startswith("linux"):
+        if not built:
+            sys.exit("--filters is needed")
+        shutil.copytree(built, out)
+        put_shaders(out / "shaders")
         return
-    name, sha = part
+    name, sha = PARTS[system][3]
+    release = f"https://github.com/SnowflakePowered/librashader/releases/download/librashader-v{LIBRASHADER}"
     new = out / "librashader"
-    unpack(
-        download(
-            f"https://github.com/SnowflakePowered/librashader/releases/download/librashader-v{LIBRASHADER}/librashader-{name}-v{LIBRASHADER}-optimized.zip",
-            sha,
-        ),
-        new,
-    )
+    unpack(download(f"{release}/librashader-{name}-v{LIBRASHADER}-optimized.zip", sha), new)
     ending = ".dll" if "windows" in system else ".dylib"
     library = next(p for p in new.rglob("*") if p.suffix == ending)
     shutil.copy2(library, out / f"librashader{ending}")
@@ -291,7 +287,7 @@ def zipped(folder: Path, result: Path) -> None:
                 out.write(path, name)
 
 
-def main(system: str, version: str, out: Path, built: Path | None) -> None:
+def main(system: str, version: str, out: Path, sdl: Path | None, filters: Path | None) -> None:
     name = f"SpaceJamRecomp-{version}-{system}"
     folder, tools = out / name, out / name / "toolchain"
     shutil.rmtree(folder, ignore_errors=True)
@@ -305,8 +301,8 @@ def main(system: str, version: str, out: Path, built: Path | None) -> None:
     (folder / "VERSION").write_text(version + "\n")
     put_zig(system, tools / "zig")
     put_python(system, tools / "python")
-    put_sdl(system, tools / "sdl2", built)
-    put_filters(system, tools / "filters")
+    put_sdl(system, tools / "sdl2", sdl)
+    put_filters(system, tools / "filters", filters)
     if system.startswith("windows"):
         put_libraries(folder)
     put_starter(system, folder, tools / "zig")
@@ -320,6 +316,11 @@ def main(system: str, version: str, out: Path, built: Path | None) -> None:
 
 
 if __name__ == "__main__":
-    if len(sys.argv) not in (4, 6) or sys.argv[1] not in PARTS:
-        sys.exit(__doc__)
-    main(sys.argv[1], sys.argv[2], Path(sys.argv[3]).resolve(), Path(sys.argv[5]).resolve() if len(sys.argv) == 6 else None)
+    options = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    options.add_argument("system", choices=PARTS)
+    options.add_argument("version")
+    options.add_argument("out", type=Path)
+    options.add_argument("--sdl", type=Path, help="what sdl.sh made (Linux and Mac)")
+    options.add_argument("--filters", type=Path, help="what filters.sh made (Linux)")
+    given = options.parse_args()
+    main(given.system, given.version, given.out.resolve(), given.sdl, given.filters)

@@ -43,7 +43,7 @@ Nine filters, in F1 > Display or with F12. Two of them, up close:
 |---|---|
 | Matches, tournament, mini-games, films, credits | ✅ |
 | Windows, Mac | ✅ |
-| Linux, Steam Deck | 🚧 builds and passes the tests that need no disc; nobody has played it there yet. No TV filters |
+| Linux, Steam Deck | 🚧 builds and passes the tests that need no disc; nobody has played it there yet. |
 | Controllers | ✅ |
 | Saturn and PlayStation pictures, music, commentary | ✅ |
 | Online | 🚧 works between copies on one computer with simulated delays, not yet tried between two |

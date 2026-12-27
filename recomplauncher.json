@@ -166,7 +166,7 @@
       "id": "filter",
       "label": "TV Filter",
       "group": "Display",
-      "help": "The look of an old TV. Royale is the finest and the slowest. Not in the Linux version yet.",
+      "help": "The look of an old TV. Royale is the finest and the slowest.",
       "choices": [
         {
           "label": "None",
