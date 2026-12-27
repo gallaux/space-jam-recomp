@@ -36,7 +36,7 @@ The three games share their artwork and recordings. What differs is what each co
 | Menu lettering | **DOS** | Or PlayStation: F1 > Versions. The F1 menu's letters are the DOS options screen's, drawn again: no version has them all |
 
 ![The same places in the DOS version and here](images/detail.jpg)
-*Left: DOS. Right: here. Top: the oval and the court. Bottom: the PlayStation's player selection.*
+*Left: DOS. Right: Recomp. Top: the oval and the court. Bottom: the PlayStation's player selection.*
 
 ## The figures
 

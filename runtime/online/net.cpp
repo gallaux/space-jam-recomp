@@ -30,7 +30,7 @@ using port::NetAddress;
 using port::UdpSocket;
 
 namespace {
-constexpr int kProtocol = 7, kMostMachines = 4, kMostSeats = 2, kMostAhead = 8, kInputs = 128, kHashEvery = 60;
+constexpr int kProtocol = 8, kMostMachines = 4, kMostSeats = 2, kMostAhead = 8, kInputs = 128, kHashEvery = 60;
 using Controls = std::array<uint16_t, kMostSeats>;
 
 uint64_t NowMs() {

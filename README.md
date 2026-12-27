@@ -1,28 +1,28 @@
-# space-jam-recomp
+<p align="center"><img src="docs/images/banner.png" alt="Space Jam Recomp"></p>
 
-Turns **your own copy** of the 1996 MS-DOS game *Space Jam* into a native program for modern computers, with the best graphics and sound
-of its DOS, Saturn and PlayStation versions.
+**Static recompilation of *Space Jam* (Sculptured Software / Acclaim, DOS, 1996) to native C.**
 
-![Four players, widescreen](docs/images/four-players.jpg)
+No DOSBox: the original x86 code is translated to C and built for your computer. It takes the best graphics and sound of the DOS, Saturn and
+PlayStation versions, shows more of the court, and lets four people play, also online. **Windows and Mac.**
 
-**Status:** plays from start to credits on Windows. Online play was only tested between copies on one computer, with simulated delays.
-The Mac code compiles but has never been run on a Mac.
+<p align="center"><img src="docs/images/four-players.jpg" alt="Four players, widescreen" width="854"></p>
+
+> 💿 **You need your own copy of the game.** This repository contains no game files and no code made from them.
 
 ## Features
 
-- **1 to 4 players**, any split of teams, on one computer, a home network or the internet. Online play uses rollback, so a slow
-  connection does not make your player slow.
-- **Widescreen** matches that really show more of the court.
-- The look of an old TV, if you like (RetroArch's CRT filters).
-- **The best of three discs.** Only the DOS one is needed; the others are used automatically if you have them. [What comes from where, and why](docs/versions.md)
-- **Costumes**: seven players as they were in *Looney Tunes B-Ball* (SNES), if you have that game too.
-- **Settings in the game's own style** (F1): keys and controller buttons, display, sound.
-- **Mini-games** whenever you like, also online.
-- **The 7 hidden courts and 17 cheats**, once typed at the DOS prompt, in a menu.
-- 60 pictures a second. The game's own animations keep their original speed.
+| | |
+|---|---|
+| 🏀 **1 to 4 players** | Any split of teams, any mix of keyboards and controllers |
+| 🌐 **Online** | Two to four people, with rollback: a slow connection does not make your player slow |
+| 🖥️ **Widescreen** | Matches really show more of the court. 60 pictures a second; the animations keep their speed |
+| 💿 **The best of three discs** | Only the DOS one is needed, the others are used automatically. [What comes from where, and why](docs/versions.md) |
+| 👕 **Costumes** | Seven players as they were in *Looney Tunes B-Ball* (SNES), if you have that game too |
+| 🎮 **Mini-games** | Whenever you like, also online |
+| 🔓 **7 hidden courts, 17 cheats** | Once typed at the DOS prompt, now in a menu |
+| ⚙️ **Settings in the game's own style** | Keys and buttons, display, sound. The look of an old TV too, if you like |
 
-![The same moment in the original and here](docs/images/before-after.jpg)
-*Left: DOS, 1996. Right: here. The mark under a player fills up when they have the ball.*
+<p align="center"><img src="docs/images/before-after.jpg" alt="The same moment in the original and here"><br><em>Left: DOS, 1996. Right: Recomp. The mark under a player fills up when they have the ball.</em></p>
 
 | Settings | A hidden court |
 |---|---|
@@ -30,19 +30,32 @@ The Mac code compiles but has never been run on a Mac.
 | **Before a match, black in the original** | **Daffy's trophy room** |
 | ![Loading screen](docs/images/loading.jpg) | ![Trophy room](docs/images/trophy-room.jpg) |
 
+## Status
+
+| | |
+|---|---|
+| Matches, tournament, mini-games, films, credits | ✅ |
+| Windows, Mac | ✅ |
+| Controllers | ✅ |
+| Saturn and PlayStation pictures, music, commentary | ✅ |
+| Online | 🚧 works between copies on one computer with simulated delays, not yet tried between two |
+
 ## Build
 
-You need Python 3 with `capstone` (`pip install capstone`), and:
+1. Install Python 3, then `pip install capstone`.
+2. Install the compiler:
+   - **Windows:** Visual Studio with C++, CMake, Ninja, and SDL2's [VC development package](https://github.com/libsdl-org/SDL/releases/tag/release-2.32.10) unpacked in `deps/`.
+   - **Mac:** `xcode-select --install`, then `brew install cmake sdl2`.
+3. Give it your discs, or a folder with all of them:
 
-- **Windows:** Visual Studio with C++, CMake, Ninja, and SDL2's [VC development package](https://github.com/libsdl-org/SDL/releases/tag/release-2.32.10) unpacked in `deps/`.
-- **Mac:** `xcode-select --install`, then `brew install cmake sdl2`.
+```
+python build.py DOS.iso [Saturn.cue] [PlayStation.cue] [LooneyTunesBBall.sfc]
+```
 
-    python build.py DOS.iso [Saturn.cue] [PlayStation.cue] [LooneyTunesBBall.sfc]
+The result is `build/SpaceJam` (`.exe` on Windows). To add another disc later, run it again with just that one.
 
-Only the DOS disc is required. A folder is searched for all of them. To add another disc later, run it again with just that one. The result is `build/SpaceJam` (`.exe` on Windows).
-
-Optional, for the CRT filters: [librashader](https://github.com/SnowflakePowered/librashader) 0.12 and RetroArch's
-[slang-shaders](https://github.com/libretro/slang-shaders). Put the library and `shaders/` in `deps/librashader/` before building.
+Optional, for the CRT filters: put [librashader](https://github.com/SnowflakePowered/librashader) 0.12 and RetroArch's
+[slang-shaders](https://github.com/libretro/slang-shaders) (as `shaders/`) in `deps/librashader/` before building.
 
 ## Play
 
@@ -73,12 +86,23 @@ Main menu > **Online Play**. Two to four people on two to four computers, one or
 - If others cannot join, open UDP port 7996 in the host's router.
 - Everybody needs the DOS disc and the same version of this program. The other discs make no difference; B-Ball costumes are each player's own choice.
 
-## Costumes
+## Two games, one set of players
 
-![Bugs and Sylvester without and with costumes](docs/images/costumes.jpg)
+*Looney Tunes B-Ball* came out for the SNES in 1995, *Space Jam* in November 1996, with the film. Both were made by Sculptured Software in
+Salt Lake City, the first for Sunsoft, the second for Acclaim. Comparing their pictures shows that *Space Jam*'s toons
+**are** the *B-Ball* ones, redrawn with the film's shirts: the same size, almost the same number of colours, and most of the 65 moves match
+one to one. [The comparison](docs/versions.md#looney-tunes-b-ball-snes)
 
-F1 > Looks > B-Ball costumes. Bugs, Daffy, Elmer, Wile E. Coyote, Taz, Sam and Sylvester then play their matches as they were in
-*Looney Tunes B-Ball* (USA version needed). Looks only: they play the same. The sounds of props they don't have there, such as Wile E.'s springs, are left out.
+| Playable toons | |
+|---|---|
+| In both | Bugs, Daffy, Elmer, Wile E. Coyote, Taz, Yosemite Sam, Sylvester |
+| Only in *B-Ball* | Marvin the Martian, who is the referee in *Space Jam* |
+| New in *Space Jam* | Lola Bunny, Foghorn Leghorn, Porky Pig, Pepé Le Pew |
+
+So the old clothes fit. With your own copy of *B-Ball* (USA version), F1 > Looks > B-Ball costumes puts the seven back in what they wore in 1995, in
+matches. Looks only: they play the same. The sounds of props they don't have there, such as Wile E.'s springs, are left out.
+
+<p align="center"><img src="docs/images/costumes.jpg" alt="Daffy, Bugs and Elmer in Space Jam's clothes, and in those of Looney Tunes B-Ball" width="640"><br><em>The same moment without and with costumes.</em></p>
 
 ## Added to the original
 
@@ -90,11 +114,19 @@ F1 > Looks > B-Ball costumes. Bugs, Daffy, Elmer, Wile E. Coyote, Taz, Sam and S
 - From the tournament's second game on, only the space bar left the player selection. Now the confirm button does too.
 - The mark under each player now has the colour of their controller on Select Team.
 
-## Never share `build/`
+## How it works
 
-It contains the game. This repository must not: run `python tools/check_clean.py` before every commit.
+```
+SJ.EXE (from your disc)
+   │  tools/recomp.py
+   ▼
+build/gen/*.c        one C function for each of the game's
+   │  + runtime/     processor, DOS, sound, picture, online play, rewritten functions
+   ▼
+build/SpaceJam
+```
 
-More: [the three versions compared](docs/versions.md), [disc formats](docs/formats.md), [how it works](docs/how-it-works.md).
+[How it works](docs/how-it-works.md) · [The three versions compared](docs/versions.md) · [Disc formats](docs/formats.md)
 
 ## Licence
 

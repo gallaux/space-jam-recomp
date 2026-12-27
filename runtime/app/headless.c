@@ -287,6 +287,8 @@ static void online_step(void) {
         }
         return;
     }
+    if (options_wanted) fprintf(stderr, "[online] options opened here, frame %u\n", frame);
+    options_wanted = 0;
     input_script_add(frame, &in);
     held[0] = (uint16_t)in.pad[0];
     held[1] = (uint16_t)in.pad[1];

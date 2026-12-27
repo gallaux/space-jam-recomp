@@ -24,3 +24,4 @@ __pycache__/
 *.huf
 *.wav
 *.png
+!docs/images/banner.png

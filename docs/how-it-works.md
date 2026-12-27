@@ -33,6 +33,8 @@ In `picture/`:
 
 ## Rules
 
+- **Never share `build/`**: it contains the game. Nothing from it may get into the repository: run `python tools/check_clean.py` before
+  every commit.
 - **The game must run the same with and without every improvement.** Pictures are only changed on their way to the screen. Otherwise
   online play breaks.
 - State the game depends on must be registered with `snap_region`, or rewinding loses it.

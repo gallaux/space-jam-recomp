@@ -17,6 +17,7 @@ NOT_OURS = {ROOT / "build", ROOT / "deps", ROOT / ".git"}
 ENDINGS = {".yml", ".py", ".c", ".cpp", ".asm", ".inc", ".h", ".md", ".txt", ".toml", ".bat", ".sh", ".DoubleTroubleRecomp"}
 NAMES = {"LICENSE", "COMMIT", ".gitignore", ".gitattributes", ".clang-format", "expected.json"}
 IMAGES = ROOT / "docs/images"
+BANNER = IMAGES / "banner.png"  # drawn for the README
 GENERATED = "int fz = 0; (void)fz;"  # in every function of a translation
 
 
@@ -35,7 +36,7 @@ def our_files(folder: Path = ROOT) -> Iterator[Path]:
 def problem(path: Path, disc: dict[str, str]) -> str | None:
     if from_disc := disc.get(md5(path)):
         return f"identical to {from_disc} of the disc"
-    if path.suffix == ".jpg" and path.parent == IMAGES:
+    if path == BANNER or (path.suffix == ".jpg" and path.parent == IMAGES):
         return None
     if path.suffix not in ENDINGS and path.name not in NAMES:
         return "unexpected type of file"

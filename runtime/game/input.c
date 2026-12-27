@@ -203,7 +203,7 @@ void input_from_raw(const uint16_t *raw, int players, InputFrame *f) {
         if (r & RAW_LEFT) v |= PAD_LEFT;
         if (r & RAW_RIGHT) v |= PAD_RIGHT;
         if (match) {
-            if (r & RAW_PASS) v |= PAD_PASS;
+            if (r & RAW_PASS || (r & RAW_CONFIRM && input_paused())) v |= PAD_PASS; /* the pause menu: any button */
             if (r & RAW_SHOOT) v |= PAD_SHOOT;
             if (r & RAW_TURBO) v |= PAD_TURBO;
             if (r & RAW_SWITCH) v |= PAD_SWITCH;
