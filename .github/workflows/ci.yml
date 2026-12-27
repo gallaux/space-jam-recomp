@@ -58,7 +58,7 @@ jobs:
   packages:
     # what players download: each holds a compiler and Python, and makes the game from the player's own disc
     if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
-    needs: [windows, mac]
+    needs: windows
     strategy:
       fail-fast: false
       matrix:
@@ -101,7 +101,7 @@ jobs:
   release:
     # a tag v1.2.3 makes a release, with docs/releases/v1.2.3.md as its text. Never a finished program: it would contain the game.
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: packages
+    needs: [packages, mac]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

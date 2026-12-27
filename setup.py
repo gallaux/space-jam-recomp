@@ -192,7 +192,7 @@ def prepare(request: Request) -> None:
 # ---------------------------------------------------------------- playing
 def play(request: Request, options: list[str]) -> int:
     program = request.build / PROGRAM
-    if not program.exists():
+    if not (request.done.exists() and program.exists()):  # a set-up that was stopped leaves pieces
         print("The game is not made yet.", flush=True)
         return NOT_BUILT
     if os.environ.get("RECOMPLAUNCHER_MODE") == "bigpicture":
