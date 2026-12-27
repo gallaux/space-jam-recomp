@@ -10,26 +10,48 @@ import subprocess
 import sys
 from pathlib import Path
 
+MAC = sys.platform == "darwin"
+
+
+def check_app(app: Path, data: Path) -> None:
+    """The Mac app is whole, and opens as from the Finder."""
+    subprocess.run(["codesign", "--verify", "--deep", "--strict", "--verbose=2", app], check=True)
+    subprocess.run(["plutil", "-lint", app / "Contents/Info.plist"], check=True)
+    said = data.with_name("said.txt")
+    subprocess.run(["open", "-W", "-n", "--stdout", said, app, "--args", "--play", "--data", data], check=True, timeout=120)
+    if "not made yet" not in said.read_text(encoding="utf-8"):
+        sys.exit(f"opened, the app says: {said.read_text(encoding='utf-8')}")
+    print("the app opens")
+
+
+def put_beside(folder: Path, python: Path, program: Path) -> None:
+    """The libraries that setup.py puts next to the game."""
+    program.parent.mkdir(parents=True, exist_ok=True)
+    code = f"import sys; sys.path[:0] = {[str(folder), str(folder / 'tools')]}; import setup; from pathlib import Path; "
+    subprocess.run([python, "-B", "-c", f"{code}setup.put_filters_beside(Path({str(program)!r}))"], check=True)
+
 
 def check_filters(folder: Path, python: Path) -> None:
-    """Every TV filter must draw. Linux only: its library is built here, by filters.sh."""
+    """Every TV filter must draw, in a real window. Not on Windows, where GitHub's computers have no OpenGL 3.3."""
     beside = folder / "build/filters/SpaceJam"
-    beside.parent.mkdir(parents=True)
-    code = f"import sys; sys.path[:0] = {[str(folder), str(folder / 'tools')]}; import setup; from pathlib import Path; "
-    subprocess.run([python, "-c", f"{code}setup.put_filters_beside(Path({str(beside)!r}))"], check=True)
+    put_beside(folder, python, beside)
     sources = [Path(__file__).with_name("filters.c"), folder / "runtime/app/video.c"]
     include = [f"-I{folder / f}" for f in ("runtime/app", "third_party", "toolchain/sdl2/include")]
-    libraries = [f"-L{folder / 'toolchain/sdl2/lib'}", "-lSDL2", "-ldl", "-Wl,-rpath,$ORIGIN"]
+    libraries = [f"-L{folder / 'toolchain/sdl2/lib'}", "-lSDL2", f"-Wl,-rpath,{'@loader_path' if MAC else '$ORIGIN'}"]
     subprocess.run([folder / "toolchain/zig/zig", "cc", "-O1", "-w", *include, *sources, *libraries, "-o", beside], check=True)
     names = re.findall(r'"([\w/.-]+\.slangp)"', (folder / "runtime/app/settings.c").read_text(encoding="utf-8"))
     presets = [beside.parent / "shaders" / name for name in names]
-    subprocess.run(["xvfb-run", "-a", "-s", "-screen 0 1600x1200x24", beside, *presets], check=True)
+    screen = [] if MAC else ["xvfb-run", "-a", "-s", "-screen 0 1600x1200x24"]
+    subprocess.run([*screen, beside, *presets], check=True)
 
 
 def main(folder: Path) -> None:
+    app, data = folder, folder.parent / "données of a player"
+    if folder.suffix == ".app":
+        check_app(app, data)
+        folder = app / "Contents/Resources"
     python = folder / "toolchain/python" / ("python.exe" if os.name == "nt" else "bin/python3")
-    start = next(p for name in ("SpaceJamRecomp.exe", "AppRun", "SpaceJamRecomp") if (p := folder / name).exists())
-    data = folder.parent / "données of a player"
+    start = next(p for name in ("SpaceJamRecomp.exe", "AppRun", "Contents/MacOS/SpaceJamRecomp") if (p := app / name).exists())
     unready = subprocess.run([start, "--play", "--data", data], capture_output=True, text=True)
     if unready.returncode != 20:
         sys.exit(f"--play without a game: {unready.returncode}\n{unready.stdout}{unready.stderr}")
@@ -46,7 +68,11 @@ def main(folder: Path) -> None:
         sys.exit(f"made: {made}")
     if os.name == "nt" and (more := list(cache.rglob("*.lib"))):
         sys.exit(f"zig built libraries, which takes players minutes: {more}")
-    if sys.platform == "linux":
+    put_beside(folder, python, made[0])
+    ran = subprocess.run([next(p for p in made if p.name.startswith("sj_"))], capture_output=True, text=True)
+    if ran.returncode < 0 or ran.returncode > 2:
+        sys.exit(f"what it made does not run: {ran.returncode} {ran.stderr}")
+    if os.name != "nt":
         check_filters(folder, python)
     print("the download works:", *(f"{p.name} {p.stat().st_size}" for p in made))
 

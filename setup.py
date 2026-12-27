@@ -31,6 +31,7 @@ import compile as compiler  # noqa: E402
 import discs  # noqa: E402
 
 WINDOWS = os.name == "nt"
+MAC_APP = ROOT.parent.name == "Contents"  # in SpaceJamRecomp.app
 PROGRAM = "SpaceJam.exe" if WINDOWS else "SpaceJam"
 NOT_BUILT = 20  # recomplauncher.json says what the exit codes mean
 INPUTS = {"game": discs.DOS, "saturn": discs.SATURN, "psx": discs.PSX, "bball": discs.SNES}
@@ -59,6 +60,8 @@ def writable(folder: Path) -> bool:
 def usual_data() -> Path:
     if given := os.environ.get("RECOMPLAUNCHER_DATA"):
         return Path(given)
+    if MAC_APP:
+        return Path.home() / "Library/Application Support/SpaceJamRecomp"
     here = ROOT / "recompdata"
     if writable(here):
         return here
@@ -168,11 +171,18 @@ def make(build: Path) -> None:
         shutil.rmtree(left, ignore_errors=True)
 
 
+def is_made(request: Request) -> bool:
+    """By this release, and from these discs."""
+    before = read_done(request.done)
+    given = {name: described(p) for name, p in request.images.items() if p.exists()}
+    same = len(given) == len(request.images) and all(before.get(n) == d for n, d in given.items())
+    return same and before.get("release") == this_release() and (request.build / PROGRAM).exists()
+
+
 def prepare(request: Request) -> None:
     build, before, release = request.build, read_done(request.done), this_release()
     made = before.get("release") == release and (build / PROGRAM).exists()
-    given = {name: described(p) for name, p in request.images.items() if p.exists()}
-    if made and len(given) == len(request.images) and all(before.get(n) == d for n, d in given.items()):
+    if is_made(request):
         progress(1, "Already built")
         return
     build.mkdir(parents=True, exist_ok=True)
@@ -233,9 +243,38 @@ def pick_on_windows() -> list[Path]:
     return [Path(folder) / f for f in files] or [Path(folder)]
 
 
+def apple_script(*lines: str) -> list[str]:
+    return ["osascript", *(part for line in lines for part in ("-e", line))]
+
+
+PICK_ON_MAC = apple_script(
+    "activate",
+    'set chosen to choose file with prompt "Your Space Jam disc for DOS (.iso), and with Cmd the others you have" '
+    "with multiple selections allowed",
+    'set found to ""',
+    "repeat with one in chosen",
+    "set found to found & POSIX path of one & linefeed",
+    "end repeat",
+    "found",
+)
+WAIT_ON_MAC = apple_script(
+    "activate",
+    'display dialog "Making the game from your disc. It starts by itself in a minute or two." '
+    'with title "Space Jam" buttons {"Hide"} giving up after 3600',
+)
+
+
+def say_on_mac(what: str) -> None:
+    text = what.replace("\\", "\\\\").replace('"', '\\"')
+    subprocess.run(apple_script("activate", f'display dialog "{text}" with title "Space Jam" buttons {{"OK"}} with icon stop'))
+
+
 def pick() -> list[Path]:
     if WINDOWS:
         return pick_on_windows()
+    if MAC_APP:
+        said = subprocess.run(PICK_ON_MAC, capture_output=True, text=True).stdout
+        return [Path(line) for line in said.splitlines() if line]
     title = "Your Space Jam disc for DOS (.iso), and the others you have"
     for command in (["zenity", "--file-selection", "--multiple", "--separator=\n", f"--title={title}"],):
         if shutil.which(command[0]):
@@ -281,7 +320,12 @@ def by_hand(request: Request, arguments: list[str]) -> int:
         if not paths:
             return 0
     request.images = sort_out(paths)
-    prepare(request)
+    waiting = subprocess.Popen(WAIT_ON_MAC, stdout=subprocess.DEVNULL) if MAC_APP and not is_made(request) else None
+    try:
+        prepare(request)
+    finally:
+        if waiting:
+            waiting.kill()
     return play(request, options)
 
 
@@ -311,6 +355,8 @@ def main(arguments: list[str]) -> int:
         print(e, flush=True)
         if not mode and WINDOWS:
             ctypes.windll.user32.MessageBoxW(None, str(e)[-1500:], "Space Jam", 0x10)
+        elif not mode and MAC_APP:
+            say_on_mac(str(e)[-600:])
         return 1
 
 

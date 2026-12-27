@@ -13,6 +13,7 @@ import platform
 import re
 import shutil
 import stat
+import struct
 import subprocess
 import sys
 import tarfile
@@ -252,6 +253,8 @@ def put_starter(system: str, out: Path, zig: Path) -> None:
         flags = ["-target", "x86_64-windows-gnu", "-O2", "-s", "-municode", "-Wl,--subsystem,windows"]
         subprocess.run([str(zig / "zig.exe"), "cc", *flags, str(source), "-o", str(target)], check=True)
         return
+    if system.startswith("macos"):
+        return  # in mac_app
     target = out / "SpaceJamRecomp"
     shutil.copy2(ROOT / "packaging/start.sh", target)
     target.chmod(0o755)
@@ -273,11 +276,49 @@ def appimage(folder: Path, result: Path) -> None:
     subprocess.run([tool, "--no-appstream", "--runtime-file", runtime, str(folder), str(result)], check=True, env=settings)
 
 
-def zipped(folder: Path, result: Path) -> None:
+INFO = """<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>CFBundleName</key><string>Space Jam Recomp</string>
+<key>CFBundleIdentifier</key><string>io.github.gallaux.space-jam-recomp</string>
+<key>CFBundleExecutable</key><string>SpaceJamRecomp</string>
+<key>CFBundleIconFile</key><string>icon</string>
+<key>CFBundlePackageType</key><string>APPL</string>
+<key>CFBundleShortVersionString</key><string>{version}</string>
+<key>CFBundleVersion</key><string>{version}</string>
+<key>LSMinimumSystemVersion</key><string>11.0</string>
+<key>LSUIElement</key><true/>
+<key>NSHighResolutionCapable</key><true/>
+</dict></plist>
+"""
+
+
+def mac_app(folder: Path, version: str) -> None:
+    """All of it into SpaceJamRecomp.app, with recomplauncher.json beside it, where launchers read it. (LSUIElement: the game
+    itself has the place in the Dock, not this, which only starts it.)"""
+    inside = folder.with_name("inside")
+    shutil.rmtree(inside, ignore_errors=True)
+    folder.rename(inside)
+    app = folder / "SpaceJamRecomp.app"
+    (app / "Contents/MacOS").mkdir(parents=True)
+    resources = app / "Contents/Resources"
+    inside.rename(resources)
+    (resources / "recomplauncher.json").rename(folder / "recomplauncher.json")
+    (app / "Contents/Info.plist").write_text(INFO.format(version=version.removeprefix("v")))
+    picture = (ROOT / "packaging/icon.png").read_bytes()  # ic08: a PNG of 256 x 256
+    entry = b"ic08" + struct.pack(">I", len(picture) + 8) + picture
+    (resources / "icon.icns").write_bytes(b"icns" + struct.pack(">I", len(entry) + 8) + entry)
+    program = app / "Contents/MacOS/SpaceJamRecomp"
+    source = ROOT / "packaging/start_mac.c"
+    subprocess.run(["cc", "-O2", "-mmacosx-version-min=11.0", str(source), "-o", str(program)], check=True)
+    subprocess.run(["codesign", "--force", "--sign", "-", str(app)], check=True)  # no name behind it, but unbroken
+
+
+def zipped(folder: Path, result: Path, inside: str) -> None:
     """With the links and the rights to run that zipfile leaves out."""
     with zipfile.ZipFile(result, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as out:
         for path in sorted(folder.rglob("*")):
-            name = f"{folder.name}/{path.relative_to(folder).as_posix()}"
+            name = inside + path.relative_to(folder).as_posix()
             if path.is_symlink():
                 about = zipfile.ZipInfo(name)
                 about.create_system = 3
@@ -311,7 +352,9 @@ def main(system: str, version: str, out: Path, sdl: Path | None, filters: Path |
         appimage(folder, result)
     else:
         result = out / f"{name}.zip"
-        zipped(folder, result)
+        if system.startswith("macos"):
+            mac_app(folder, version)
+        zipped(folder, result, "" if system.startswith("macos") else f"{name}/")
     print(f"{result}: {result.stat().st_size / 1e6:.0f} MB")
 
 

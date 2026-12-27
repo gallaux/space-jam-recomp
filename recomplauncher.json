@@ -71,7 +71,7 @@
     "program": [
       "SpaceJamRecomp.exe",
       "SpaceJamRecomp.AppImage",
-      "SpaceJamRecomp"
+      "SpaceJamRecomp.app"
     ],
     "args": [
       "--prepare",
@@ -92,7 +92,7 @@
     "program": [
       "SpaceJamRecomp.exe",
       "SpaceJamRecomp.AppImage",
-      "SpaceJamRecomp"
+      "SpaceJamRecomp.app"
     ],
     "args": [
       "--play",

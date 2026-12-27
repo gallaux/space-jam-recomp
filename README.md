@@ -66,10 +66,11 @@ Nothing has to be installed: the download brings its own compiler, and makes the
 | Windows 10 or 11 | `…-windows-x64.zip` | Unpack it, open `SpaceJamRecomp.exe` and choose your discs |
 | Linux, Steam Deck | `…-linux-x64.AppImage` | Allow it to run, open it and choose your discs |
 | Linux on ARM | `…-linux-arm64.AppImage` | The same. Needs OpenGL 3.3 |
-| Mac | `…-macos-arm64.zip` (M1 and later), `…-macos-x64.zip` (Intel) | In a terminal: `xattr -dr com.apple.quarantine FOLDER`, then `FOLDER/SpaceJamRecomp DISC.iso` |
+| Mac | `…-macos-arm64.zip` (M1 and later), `…-macos-x64.zip` (Intel) | Unpack it, allow it once in a terminal with `xattr -dr com.apple.quarantine SpaceJamRecomp.app`, open it and choose your discs |
 
 To add another disc later, drop it on the program, or start it with the disc behind its name. The game and your saves are in `recompdata` next to it (AppImage:
-`~/.local/share/SpaceJamRecomp`).
+`~/.local/share/SpaceJamRecomp`; Mac: `~/Library/Application Support/SpaceJamRecomp`). On a Mac, add a disc with
+`open SpaceJamRecomp.app --args /full/path/DISC.cue`.
 
 Your PC may warn about a program it does not know: this one is not signed.
 
