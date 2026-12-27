@@ -90,7 +90,7 @@ jobs:
       - name: TV filters
         if: runner.os == 'Linux'
         run: sh packaging/filters.sh "$PWD/build/filters"
-      - run: python packaging/release.py ${{ matrix.system }} "${{ github.ref_type == 'tag' && github.ref_name || 'test' }}" build/release ${{ runner.os != 'Windows' && '--sdl build/sdl' || '' }} ${{ runner.os == 'Linux' && '--filters build/filters' || '' }}
+      - run: python packaging/release.py ${{ matrix.system }} "${{ github.ref_type == 'tag' && github.ref_name || 'v0.0.0' }}" build/release ${{ runner.os != 'Windows' && '--sdl build/sdl' || '' }} ${{ runner.os == 'Linux' && '--filters build/filters' || '' }}
       - name: Try it
         run: |
           mkdir "$RUNNER_TEMP/a player" && cd "$RUNNER_TEMP/a player"
@@ -101,7 +101,14 @@ jobs:
           esac
           python "$GITHUB_WORKSPACE/packaging/check.py" */
       - uses: actions/upload-artifact@v7
-        with: { name: "${{ matrix.system }}", path: "build/release/*.*", compression-level: 0, retention-days: 7 }
+        with:
+          name: ${{ matrix.system }}
+          path: |
+            build/release/*.zip
+            build/release/*.AppImage
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
   release:
     # a tag v1.2.3 makes a release, with docs/releases/v1.2.3.md as its text. Never a finished program: it would contain the game.
     if: startsWith(github.ref, 'refs/tags/v')
@@ -114,6 +121,6 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
         with: { path: files, merge-multiple: true }
-      - run: gh release create "$GITHUB_REF_NAME" files/* --verify-tag --title "Space Jam Recomp $GITHUB_REF_NAME" --notes-file "docs/releases/$GITHUB_REF_NAME.md"
+      - run: gh release create "$GITHUB_REF_NAME" files/*.zip files/*.AppImage --verify-tag --title "Space Jam Recomp $GITHUB_REF_NAME" --notes-file "docs/releases/$GITHUB_REF_NAME.md"
         env:
           GH_TOKEN: ${{ github.token }}

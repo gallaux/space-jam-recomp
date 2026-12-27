@@ -104,6 +104,7 @@ makes a release with `docs/releases/v1.2.3.md` as its text.
 
 `packaging/release.py` makes one for each system: this source, zig, Python with Capstone, SDL2, the filters. There is no finished program in it: that would contain
 the game. To make them without a release, start the workflow by hand on GitHub. `packaging/check.py` tries each one there.
+On Linux, SDL2 and librashader are built from source (`sdl.sh`, `filters.sh`), and every filter must draw a picture (`filters.c`).
 
 `recomplauncher.json` tells launchers how to use a download ([its format](https://github.com/elripalda/RecompLauncher/blob/main/docs/DEVELOPERS.md)):
 
