@@ -24,7 +24,7 @@ static int cur = CORO_HOST; /* what runs, or runs next when the host lets it */
 static void (*first_fn)(int);
 static int first_arg;
 
-#if defined(_WIN32) && defined(_M_X64) /* coro_win64.asm: 10 xmm, 3 thread words, 8 registers, return address */
+#if defined(_WIN32) && defined(__x86_64__) || defined(_M_X64) /* coro_win64.asm: 10 xmm, 3 thread words, 8 registers, return address */
 #define FRAME_WORDS (20 + 3 + 8 + 1)
 
 static void first_frame(uint64_t *f, uint8_t *base, uint8_t *top, void (*entry)(void)) {
@@ -32,6 +32,63 @@ static void first_frame(uint64_t *f, uint8_t *base, uint8_t *top, void (*entry)(
     f[22] = (uint64_t)top;
     f[31] = (uint64_t)entry;
 }
+#ifndef _MSC_VER /* the same for the other compilers on Windows */
+__asm__(".intel_syntax noprefix\n.text\n.globl coro_switch\ncoro_switch:\n"
+        "push rbx\n"
+        "push rbp\n"
+        "push rdi\n"
+        "push rsi\n"
+        "push r12\n"
+        "push r13\n"
+        "push r14\n"
+        "push r15\n"
+        "mov rax, qword ptr gs:[8]\n"
+        "push rax\n"
+        "mov rax, qword ptr gs:[16]\n"
+        "push rax\n"
+        "mov rax, qword ptr gs:[5240]\n"
+        "push rax\n"
+        "sub rsp, 160\n"
+        "movups [rsp], xmm6\n"
+        "movups [rsp+16], xmm7\n"
+        "movups [rsp+32], xmm8\n"
+        "movups [rsp+48], xmm9\n"
+        "movups [rsp+64], xmm10\n"
+        "movups [rsp+80], xmm11\n"
+        "movups [rsp+96], xmm12\n"
+        "movups [rsp+112], xmm13\n"
+        "movups [rsp+128], xmm14\n"
+        "movups [rsp+144], xmm15\n"
+        "mov [rcx], rsp\n"
+        "mov rsp, rdx\n"
+        "movups xmm6, [rsp]\n"
+        "movups xmm7, [rsp+16]\n"
+        "movups xmm8, [rsp+32]\n"
+        "movups xmm9, [rsp+48]\n"
+        "movups xmm10, [rsp+64]\n"
+        "movups xmm11, [rsp+80]\n"
+        "movups xmm12, [rsp+96]\n"
+        "movups xmm13, [rsp+112]\n"
+        "movups xmm14, [rsp+128]\n"
+        "movups xmm15, [rsp+144]\n"
+        "add rsp, 160\n"
+        "pop rax\n"
+        "mov qword ptr gs:[5240], rax\n"
+        "pop rax\n"
+        "mov qword ptr gs:[16], rax\n"
+        "pop rax\n"
+        "mov qword ptr gs:[8], rax\n"
+        "pop r15\n"
+        "pop r14\n"
+        "pop r13\n"
+        "pop r12\n"
+        "pop rsi\n"
+        "pop rdi\n"
+        "pop rbp\n"
+        "pop rbx\n"
+        "ret\n"
+        ".att_syntax\n");
+#endif
 #elif defined(__x86_64__)
 #define FRAME_WORDS 7
 __asm__(".text\n.globl coro_switch\n.globl _coro_switch\ncoro_switch:\n_coro_switch:\n push %rbx\n push "

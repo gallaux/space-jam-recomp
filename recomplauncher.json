@@ -1,0 +1,678 @@
+{
+  "$schema": "https://recomplauncher.com/schema/recomplauncher.json",
+  "format": 1,
+  "name": "Space Jam",
+  "repo": "gallaux/space-jam-recomp",
+  "inputs": [
+    {
+      "id": "game",
+      "label": "Your Space Jam CD for DOS: its .iso image",
+      "help": "Translated and compiled from your copy, once, on this computer.",
+      "formats": [
+        {
+          "type": "file",
+          "extensions": [
+            "iso"
+          ]
+        }
+      ],
+      "check": {
+        "iso9660": "SJ.EXE"
+      }
+    },
+    {
+      "id": "saturn",
+      "label": "Space Jam for Saturn (USA): its .cue file",
+      "help": "For stereo music and clearer commentary. The .bin must be in the same folder.",
+      "role": "other",
+      "optional": true,
+      "formats": [
+        {
+          "type": "file",
+          "extensions": [
+            "cue"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "psx",
+      "label": "Space Jam for PlayStation (USA): its .cue file",
+      "help": "For better courts, menus and films. The .bin files must be in the same folder.",
+      "role": "other",
+      "optional": true,
+      "formats": [
+        {
+          "type": "file",
+          "extensions": [
+            "cue"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "bball",
+      "label": "Looney Tunes B-Ball for SNES (USA): .sfc or .smc",
+      "help": "For the players' costumes of 1995.",
+      "role": "other",
+      "optional": true,
+      "formats": [
+        {
+          "type": "file",
+          "extensions": [
+            "sfc",
+            "smc"
+          ]
+        }
+      ]
+    }
+  ],
+  "prepare": {
+    "program": [
+      "SpaceJamRecomp.exe",
+      "SpaceJamRecomp.AppImage",
+      "SpaceJamRecomp"
+    ],
+    "args": [
+      "--prepare",
+      "--game={input:game}",
+      "--saturn={input:saturn}",
+      "--psx={input:psx}",
+      "--bball={input:bball}",
+      "--data",
+      "{data}"
+    ],
+    "label": "Making the game from your discs (a minute or two)",
+    "done": [
+      "{data}/ready.txt"
+    ],
+    "keeps_copy": true
+  },
+  "start": {
+    "program": [
+      "SpaceJamRecomp.exe",
+      "SpaceJamRecomp.AppImage",
+      "SpaceJamRecomp"
+    ],
+    "args": [
+      "--play",
+      "--data",
+      "{data}"
+    ],
+    "opens": "game"
+  },
+  "saves": [
+    "{data}/saves"
+  ],
+  "config": [
+    {
+      "id": "main",
+      "format": "ini",
+      "file": [
+        {
+          "path": "{data}/saves/settings.ini"
+        }
+      ]
+    }
+  ],
+  "settings": [
+    {
+      "id": "fullscreen",
+      "label": "Full Screen",
+      "group": "Display",
+      "help": "F11 or Alt+Enter switches in the game. Always on in Big Picture mode.",
+      "choices": [
+        {
+          "label": "Off",
+          "set": {
+            "fullscreen": "0"
+          }
+        },
+        {
+          "label": "On",
+          "set": {
+            "fullscreen": "1"
+          }
+        }
+      ],
+      "defaults": {
+        "fullscreen": "0"
+      }
+    },
+    {
+      "id": "widescreen",
+      "label": "Widescreen",
+      "group": "Display",
+      "help": "Shows more of the court in matches.",
+      "choices": [
+        {
+          "label": "Off",
+          "set": {
+            "widescreen": "1"
+          }
+        },
+        {
+          "label": "On",
+          "set": {
+            "widescreen": "0"
+          }
+        }
+      ],
+      "defaults": {
+        "widescreen": "0"
+      }
+    },
+    {
+      "id": "filter",
+      "label": "TV Filter",
+      "group": "Display",
+      "help": "The look of an old TV. Royale is the finest and the slowest. Not in the Linux version yet.",
+      "choices": [
+        {
+          "label": "None",
+          "set": {
+            "filter": "0"
+          }
+        },
+        {
+          "label": "CRT Geom",
+          "set": {
+            "filter": "1"
+          }
+        },
+        {
+          "label": "CRT Lottes",
+          "set": {
+            "filter": "2"
+          }
+        },
+        {
+          "label": "CRT Royale",
+          "set": {
+            "filter": "3"
+          }
+        },
+        {
+          "label": "CRT Guest",
+          "set": {
+            "filter": "4"
+          }
+        },
+        {
+          "label": "CRT Light",
+          "set": {
+            "filter": "5"
+          }
+        },
+        {
+          "label": "Scanlines",
+          "set": {
+            "filter": "6"
+          }
+        },
+        {
+          "label": "Scanlines (Strong)",
+          "set": {
+            "filter": "7"
+          }
+        },
+        {
+          "label": "Scanlines (OSSC)",
+          "set": {
+            "filter": "8"
+          }
+        },
+        {
+          "label": "Scanlines (Dark)",
+          "set": {
+            "filter": "9"
+          }
+        }
+      ],
+      "defaults": {
+        "filter": "0"
+      }
+    },
+    {
+      "id": "scaling",
+      "label": "Scaling",
+      "group": "Display",
+      "help": "Without a filter.",
+      "choices": [
+        {
+          "label": "Sharp",
+          "set": {
+            "scaling": "0"
+          }
+        },
+        {
+          "label": "Bilinear",
+          "set": {
+            "scaling": "1"
+          }
+        },
+        {
+          "label": "Raw Pixels",
+          "set": {
+            "scaling": "2"
+          }
+        }
+      ],
+      "defaults": {
+        "scaling": "0"
+      }
+    },
+    {
+      "id": "shape",
+      "label": "Picture Shape",
+      "group": "Display",
+      "choices": [
+        {
+          "label": "4:3",
+          "set": {
+            "shape": "0"
+          }
+        },
+        {
+          "label": "Square Pixels",
+          "set": {
+            "shape": "1"
+          }
+        },
+        {
+          "label": "Fill the Window",
+          "set": {
+            "shape": "2"
+          }
+        }
+      ],
+      "defaults": {
+        "shape": "0"
+      }
+    },
+    {
+      "id": "vsync",
+      "label": "V-Sync",
+      "group": "Display",
+      "choices": [
+        {
+          "label": "Off",
+          "set": {
+            "vsync": "0"
+          }
+        },
+        {
+          "label": "On",
+          "set": {
+            "vsync": "1"
+          }
+        }
+      ],
+      "defaults": {
+        "vsync": "0"
+      }
+    },
+    {
+      "id": "volume",
+      "label": "Volume",
+      "group": "Sound",
+      "choices": [
+        {
+          "label": "100%",
+          "set": {
+            "volume": "0"
+          }
+        },
+        {
+          "label": "80%",
+          "set": {
+            "volume": "1"
+          }
+        },
+        {
+          "label": "60%",
+          "set": {
+            "volume": "2"
+          }
+        },
+        {
+          "label": "40%",
+          "set": {
+            "volume": "3"
+          }
+        },
+        {
+          "label": "20%",
+          "set": {
+            "volume": "4"
+          }
+        },
+        {
+          "label": "Off",
+          "set": {
+            "volume": "5"
+          }
+        }
+      ],
+      "defaults": {
+        "volume": "0"
+      }
+    },
+    {
+      "id": "menu_music",
+      "label": "Menu Music",
+      "group": "Sound",
+      "choices": [
+        {
+          "label": "Song 1",
+          "set": {
+            "menu_music": "0"
+          }
+        },
+        {
+          "label": "Song 2",
+          "set": {
+            "menu_music": "1"
+          }
+        },
+        {
+          "label": "Song 3",
+          "set": {
+            "menu_music": "2"
+          }
+        },
+        {
+          "label": "Song 4",
+          "set": {
+            "menu_music": "3"
+          }
+        },
+        {
+          "label": "Song 5",
+          "set": {
+            "menu_music": "4"
+          }
+        },
+        {
+          "label": "As in 1996",
+          "set": {
+            "menu_music": "5"
+          }
+        }
+      ],
+      "defaults": {
+        "menu_music": "5"
+      }
+    },
+    {
+      "id": "pictures",
+      "label": "Pictures and Films",
+      "group": "Versions",
+      "help": "Best: from your Saturn and PlayStation discs.",
+      "choices": [
+        {
+          "label": "Best",
+          "set": {
+            "pictures": "0"
+          }
+        },
+        {
+          "label": "DOS",
+          "set": {
+            "pictures": "1"
+          }
+        }
+      ],
+      "defaults": {
+        "pictures": "0"
+      }
+    },
+    {
+      "id": "music",
+      "label": "Music",
+      "group": "Versions",
+      "help": "Best: stereo, from your Saturn disc.",
+      "choices": [
+        {
+          "label": "Best",
+          "set": {
+            "music": "0"
+          }
+        },
+        {
+          "label": "DOS",
+          "set": {
+            "music": "1"
+          }
+        }
+      ],
+      "defaults": {
+        "music": "0"
+      }
+    },
+    {
+      "id": "commentary",
+      "label": "Commentary",
+      "group": "Versions",
+      "help": "Best: CD quality, from your Saturn disc.",
+      "choices": [
+        {
+          "label": "Best",
+          "set": {
+            "commentary": "0"
+          }
+        },
+        {
+          "label": "DOS",
+          "set": {
+            "commentary": "1"
+          }
+        }
+      ],
+      "defaults": {
+        "commentary": "0"
+      }
+    },
+    {
+      "id": "controllers",
+      "label": "Controllers Shown",
+      "group": "Versions",
+      "help": "On Select Team.",
+      "choices": [
+        {
+          "label": "PC",
+          "set": {
+            "controllers": "0"
+          }
+        },
+        {
+          "label": "PlayStation",
+          "set": {
+            "controllers": "1"
+          }
+        },
+        {
+          "label": "Saturn",
+          "set": {
+            "controllers": "2"
+          }
+        }
+      ],
+      "defaults": {
+        "controllers": "1"
+      }
+    },
+    {
+      "id": "bball_costumes",
+      "label": "B-Ball Costumes",
+      "group": "Looks",
+      "help": "Seven players as in Looney Tunes B-Ball. Needs that game.",
+      "choices": [
+        {
+          "label": "Off",
+          "set": {
+            "bball_costumes": "0"
+          }
+        },
+        {
+          "label": "On",
+          "set": {
+            "bball_costumes": "1"
+          }
+        }
+      ],
+      "defaults": {
+        "bball_costumes": "0"
+      }
+    },
+    {
+      "id": "outlines",
+      "label": "Player Outlines",
+      "group": "Looks",
+      "choices": [
+        {
+          "label": "Off",
+          "set": {
+            "outlines": "0"
+          }
+        },
+        {
+          "label": "Solid",
+          "set": {
+            "outlines": "1"
+          }
+        },
+        {
+          "label": "Soft",
+          "set": {
+            "outlines": "2"
+          }
+        }
+      ],
+      "defaults": {
+        "outlines": "0"
+      }
+    },
+    {
+      "id": "courts",
+      "label": "Hidden Courts",
+      "group": "Looks",
+      "choices": [
+        {
+          "label": "Off",
+          "set": {
+            "courts": "0"
+          }
+        },
+        {
+          "label": "Any",
+          "set": {
+            "courts": "1"
+          }
+        },
+        {
+          "label": "Any or Usual",
+          "set": {
+            "courts": "2"
+          }
+        },
+        {
+          "label": "Carrot Field",
+          "set": {
+            "courts": "3"
+          }
+        },
+        {
+          "label": "Night Dock",
+          "set": {
+            "courts": "4"
+          }
+        },
+        {
+          "label": "Moon",
+          "set": {
+            "courts": "5"
+          }
+        },
+        {
+          "label": "Western Town",
+          "set": {
+            "courts": "6"
+          }
+        },
+        {
+          "label": "Water",
+          "set": {
+            "courts": "7"
+          }
+        },
+        {
+          "label": "Desert",
+          "set": {
+            "courts": "8"
+          }
+        },
+        {
+          "label": "City Street",
+          "set": {
+            "courts": "9"
+          }
+        }
+      ],
+      "defaults": {
+        "courts": "0"
+      }
+    }
+  ],
+  "folders": {
+    "game": [
+      {
+        "path": "{data}/build"
+      }
+    ],
+    "logs": [
+      {
+        "path": "{data}/saves"
+      }
+    ],
+    "saves": [
+      {
+        "path": "{data}/saves"
+      }
+    ]
+  },
+  "actions": [
+    {
+      "id": "saves",
+      "label": "Open Saves",
+      "open": "saves"
+    }
+  ],
+  "exit_codes": {
+    "20": "The game isn't made yet. Press Set Up on the game's page and pick your disc."
+  },
+  "looks": {
+    "allowed": false,
+    "reason": "The game has its own TV filters, in its settings."
+  },
+  "system": {
+    "windows": {
+      "version": "10.0.18362",
+      "graphics": {
+        "opengl": "3.3"
+      }
+    },
+    "linux": {
+      "glibc": "2.35",
+      "graphics": {
+        "opengl": "3.3"
+      }
+    },
+    "macos": {
+      "version": "11.0",
+      "graphics": {
+        "opengl": "3.3"
+      }
+    }
+  }
+}

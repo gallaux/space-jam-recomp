@@ -26,6 +26,7 @@ jobs:
       - run: pip install -q ruff==0.17.*
       - run: ruff check . && ruff format --check .
       - run: python -m unittest discover tests
+      - run: pip install -q check-jsonschema && check-jsonschema --schemafile https://recomplauncher.com/schema/recomplauncher.json recomplauncher.json
   windows:
     needs: clean
     runs-on: windows-latest
@@ -54,16 +55,61 @@ jobs:
       - run: cmake -S . -B build/out -DCMAKE_BUILD_TYPE=Release
       - run: cmake --build build/out -j 3
       - run: ctest --test-dir build/out --output-on-failure
-  release:
-    # a tag v1.2.3 makes a release of the source, with docs/releases/v1.2.3.md as its text. Never a program: it would contain the game.
-    if: startsWith(github.ref, 'refs/tags/v')
+  packages:
+    # what players download: each holds a compiler and Python, and makes the game from the player's own disc
+    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
     needs: [windows, mac]
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { system: windows-x64, on: windows-latest }
+          - { system: linux-x64, on: ubuntu-22.04 }
+          - { system: linux-arm64, on: ubuntu-22.04-arm }
+          - { system: macos-arm64, on: macos-latest }
+          - { system: macos-x64, on: macos-15-intel }
+    runs-on: ${{ matrix.on }}
+    timeout-minutes: 40
+    defaults:
+      run: { shell: bash }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with: { python-version: "3.12" }
+      - name: What SDL2 is built with
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -qy libasound2-dev libpulse-dev libpipewire-0.3-dev libx11-dev libxext-dev libxrandr-dev \
+            libxcursor-dev libxi-dev libxss-dev libxkbcommon-dev libwayland-dev wayland-protocols libdecor-0-dev \
+            libgl1-mesa-dev libegl1-mesa-dev libdrm-dev libgbm-dev libudev-dev libdbus-1-dev desktop-file-utils
+      - name: SDL2
+        if: runner.os != 'Windows'
+        run: sh packaging/sdl.sh "$PWD/build/sdl"
+      - run: python packaging/release.py ${{ matrix.system }} "${{ github.ref_type == 'tag' && github.ref_name || 'test' }}" build/release ${{ runner.os != 'Windows' && '--sdl build/sdl' || '' }}
+      - name: Try it
+        run: |
+          mkdir "$RUNNER_TEMP/a player" && cd "$RUNNER_TEMP/a player"
+          case "$RUNNER_OS" in
+            Linux) "$GITHUB_WORKSPACE"/build/release/*.AppImage --appimage-extract > /dev/null ;;
+            macOS) ditto -xk "$GITHUB_WORKSPACE"/build/release/*.zip . ;;
+            Windows) 7z x -y "$GITHUB_WORKSPACE"/build/release/*.zip > /dev/null ;;
+          esac
+          python "$GITHUB_WORKSPACE/packaging/check.py" */
+      - uses: actions/upload-artifact@v7
+        with: { name: "${{ matrix.system }}", path: "build/release/*.*", compression-level: 0, retention-days: 7 }
+  release:
+    # a tag v1.2.3 makes a release, with docs/releases/v1.2.3.md as its text. Never a finished program: it would contain the game.
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: packages
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     permissions:
       contents: write
     steps:
       - uses: actions/checkout@v7
-      - run: gh release create "$GITHUB_REF_NAME" --verify-tag --title "Space Jam Recomp $GITHUB_REF_NAME" --notes-file "docs/releases/$GITHUB_REF_NAME.md"
+      - uses: actions/download-artifact@v8
+        with: { path: files, merge-multiple: true }
+      - run: gh release create "$GITHUB_REF_NAME" files/* --verify-tag --title "Space Jam Recomp $GITHUB_REF_NAME" --notes-file "docs/releases/$GITHUB_REF_NAME.md"
         env:
           GH_TOKEN: ${{ github.token }}

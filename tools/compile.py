@@ -1,0 +1,119 @@
+"""Compile the translated game and the runtime with zig, which needs nothing else on the computer: compile.py [--headless]
+
+This is how a download builds itself (setup.py). Developers have build.bat and CMakeLists.txt, which also make the tests.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import os
+import platform
+import subprocess
+import sys
+from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+RUNTIME = ROOT / "runtime"
+FOLDERS = ("machine", "game", "picture", "sound", "online", "app")
+WINDOWS, MAC = os.name == "nt", sys.platform == "darwin"
+# The same results from every compiler and processor, or two computers online would drift apart.
+SAME = ["-ffp-contract=off", "-fwrapv", "-fno-strict-aliasing", "-fno-sanitize=all"]
+FLAGS = ["-O2", *SAME, "-w", "-DNOMINMAX", "-DSDL_MAIN_HANDLED"]
+
+Progress = Callable[[float, str], None]
+
+
+def zig() -> list[str]:
+    here = ROOT / "toolchain/zig" / ("zig.exe" if WINDOWS else "zig")
+    return [str(here)] if here.exists() else [sys.executable, "-m", "ziglang"]
+
+
+def target() -> list[str]:
+    machine = {"amd64": "x86_64", "x86_64": "x86_64", "arm64": "aarch64", "aarch64": "aarch64"}[platform.machine().lower()]
+    system = "windows-gnu" if WINDOWS else "macos.11.0" if MAC else "linux-gnu.2.35"
+    return ["-target", f"{machine}-{system}"]
+
+
+def sdl() -> tuple[list[str], list[str]]:
+    """How to compile and link with SDL2: from toolchain/ or deps/, or the system's own."""
+    for folder in (ROOT / "toolchain/sdl2", *sorted((ROOT / "deps").glob("SDL2-*"))):
+        if (folder / "include").exists():
+            libraries = folder / "lib/x64" if (folder / "lib/x64").exists() else folder / "lib"
+            return [f"-I{folder / 'include'}"], [f"-L{libraries}", "-lSDL2"]
+    found = subprocess.run(["sdl2-config", "--cflags", "--libs"], capture_output=True, text=True, check=True).stdout
+    flags = found.split()
+    return [f for f in flags if f.startswith(("-I", "-D"))], [f for f in flags if f.startswith(("-L", "-l"))]
+
+
+def run(command: list[str]) -> None:
+    done = subprocess.run(command, capture_output=True, text=True, errors="replace")
+    if done.returncode:
+        raise RuntimeError(f"{command[-1]}\n{done.stderr[-3000:]}")
+
+
+def is_current(result: Path, stamp: str) -> bool:
+    note = result.with_suffix(".stamp")
+    return result.exists() and note.exists() and note.read_text() == stamp
+
+
+def compile_one(source: Path, result: Path, flags: list[str], headers: str) -> None:
+    language = "c++" if source.suffix == ".cpp" else "cc"
+    standard = "-std=c++17" if source.suffix == ".cpp" else "-std=gnu11"
+    command = [*zig(), language, *flags, standard, "-c", "-o", str(result), str(source)]
+    stamp = hashlib.sha256(source.read_bytes() + headers.encode() + " ".join(command).encode()).hexdigest()
+    if not is_current(result, stamp):
+        run(command)
+        result.with_suffix(".stamp").write_text(stamp)
+
+
+def windows_resources(build: Path, objects: Path) -> Path:
+    """The icon, from the player's disc, and the manifest."""
+    script, result = objects / "windows.rc", objects / "windows.res"
+    lines = [f'1 24 "{(RUNTIME / "app/spacejam.manifest").as_posix()}"']
+    if (icon := build / "data/SJAM.ICO").exists():
+        lines.append(f'1 ICON "{icon.as_posix()}"')
+    script.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    run([*zig(), "rc", "/:auto-includes", "none", "/c", "65001", str(script), str(result)])
+    return result
+
+
+def compile_game(build: Path, program: Path, progress: Progress, headless: bool = False) -> None:
+    """build/gen holds the translation; program is what comes out."""
+    generated, objects = build / "gen", build / "objects"
+    objects.mkdir(parents=True, exist_ok=True)
+    include, link = sdl()
+    folders = [*(RUNTIME / f for f in FOLDERS), ROOT / "third_party", generated]
+    flags = [*target(), *FLAGS, *include, *(f"-I{f}" for f in folders)]
+    sources = [*generated.glob("*.c"), *(ROOT / "third_party/cps2recomp").glob("*.cpp")]
+    sources += [s for f in FOLDERS for ending in ("*.c", "*.cpp") for s in (RUNTIME / f).glob(ending)]
+    app = [s for s in sources if s.parent.name == "app"]
+    wanted = [s for s in app if (s.name == "headless.c") == headless]
+    sources = sorted([s for s in sources if s not in app] + wanted, key=lambda s: -s.stat().st_size)
+    headers = hashlib.sha256(b"".join(p.read_bytes() for f in folders for p in sorted(f.rglob("*.h")))).hexdigest()
+    headers += hashlib.sha256(b"".join(p.read_bytes() for p in sorted(RUNTIME.rglob("*.inc")))).hexdigest()
+    results = [objects / f"{s.parent.name}-{s.stem}.o" for s in sources]
+    total, done = sum(s.stat().st_size for s in sources), 0
+    with ThreadPoolExecutor(os.cpu_count()) as workers:
+        jobs = [workers.submit(compile_one, s, r, flags, headers) for s, r in zip(sources, results)]
+        for source, job in zip(sources, jobs):
+            job.result()
+            done += source.stat().st_size
+            progress(0.95 * done / total, "Compiling")
+    progress(0.96, "Putting it together")
+    if WINDOWS:
+        if not headless:
+            results.append(windows_resources(build, objects))
+        link += ["-lws2_32", "-liphlpapi"] + ([] if headless else ["-Wl,--subsystem,windows"])
+    elif not MAC:
+        link += ["-lm", "-lpthread", "-ldl", "-Wl,-rpath,$ORIGIN"]
+    else:
+        link += ["-Wl,-rpath,@loader_path"]
+    run([*zig(), "c++", *target(), "-O2", "-s", *map(str, results), *link, "-o", str(program)])
+
+
+if __name__ == "__main__":
+    tests = "--headless" in sys.argv
+    name = ("sj_headless" if tests else "SpaceJam") + "-zig" + (".exe" if WINDOWS else "")
+    compile_game(ROOT / "build", ROOT / "build" / name, lambda part, what: print(f"{part:.2f} {what}"), tests)

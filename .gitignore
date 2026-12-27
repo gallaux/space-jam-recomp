@@ -25,3 +25,6 @@ __pycache__/
 *.wav
 *.png
 !docs/images/banner.png
+!packaging/icon.png
+/recompdata/
+/toolchain/

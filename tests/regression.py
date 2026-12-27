@@ -122,6 +122,8 @@ RESULT = re.compile(
 
 
 def program() -> Path:
+    if chosen := os.environ.get("SJ_HEADLESS"):  # another compiler's (tools/compile.py)
+        return Path(chosen).resolve()
     for name in ("sj_headless.exe", "sj_headless"):
         if (BUILD / "out" / name).exists():
             return BUILD / "out" / name

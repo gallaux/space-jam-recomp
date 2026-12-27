@@ -15,6 +15,8 @@ function(use_runtime target)
   if(MSVC)
     target_compile_definitions(${target} PRIVATE _CRT_SECURE_NO_WARNINGS NOMINMAX)
     target_compile_options(${target} PRIVATE /utf-8 $<$<COMPILE_LANGUAGE:CXX>:/EHsc>)
+  else()   # the same results from every compiler and processor, or two computers online drift apart
+    target_compile_options(${target} PRIVATE -ffp-contract=off -fwrapv -fno-strict-aliasing)
   endif()
 endfunction()
 
@@ -69,6 +71,9 @@ list(REMOVE_ITEM APP ${RUNTIME}/app/headless.c)
 if(WIN32 AND EXISTS ${GENERATED}/icon.rc)   # the game's icon, from the player's disc
   enable_language(RC)
   list(APPEND APP ${GENERATED}/icon.rc)
+endif()
+if(MSVC)
+  list(APPEND APP ${RUNTIME}/app/spacejam.manifest)
 endif()
 add_executable(SpaceJam WIN32 ${APP})
 use_runtime(SpaceJam)
