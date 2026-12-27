@@ -42,7 +42,7 @@ def check_filters(folder: Path, python: Path) -> None:
     names = re.findall(r'"([\w/.-]+\.slangp)"', (folder / "runtime/app/settings.c").read_text(encoding="utf-8"))
     presets = [beside.parent / "shaders" / name for name in names]
     screen = [] if MAC else ["xvfb-run", "-a", "-s", "-screen 0 1600x1200x24"]
-    subprocess.run([*screen, beside, *presets], check=True)
+    subprocess.run([*screen, beside, *presets], check=True, timeout=900)
 
 
 def main(folder: Path) -> None:

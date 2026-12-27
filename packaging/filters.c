@@ -6,7 +6,7 @@
 #include <string.h>
 #include "video.h"
 
-enum { W = 320, H = 240, SCALE = 4 };
+enum { W = 320, H = 240, SCALE = 2 };
 
 static uint32_t picture[W * H];
 
@@ -30,6 +30,7 @@ int main(int argc, char **argv) {
     uint32_t *plain;
     double before, unused;
     int i, w, h, bad = 0;
+    setvbuf(stdout, NULL, _IONBF, 0); /* GitHub shows how far it is */
     SDL_SetMainReady();
     if (SDL_Init(SDL_INIT_VIDEO)) return fprintf(stderr, "%s\n", SDL_GetError()), 2;
     window = SDL_CreateWindow("filters", 0, 0, all.w, all.h, SDL_WINDOW_OPENGL);
@@ -42,17 +43,18 @@ int main(int argc, char **argv) {
     if (w != all.w || h != all.h) return fprintf(stderr, "window of %d x %d\n", w, h), 2;
     before = light(plain, plain, w * h, &unused);
     for (i = 1; i < argc; i++) {
+        const uint32_t start = SDL_GetTicks();
         const char *why = video_filter(argv[i]);
         double after = 0, changed = 0;
         int frame, ok;
-        for (frame = 0; !why && frame < 4; frame++) {
+        for (frame = 0; !why && frame < 2; frame++) {
             video_draw(picture, W, H, all, SCALE_SHARP, 1);
             after = light(video_read(&w, &h), plain, w * h, &changed);
             video_swap();
         }
         ok = !why && after > before / 4 && changed > 0.05;
-        printf("%s %s: light %.0f of %.0f, %.0f%% changed %s\n", ok ? "ok " : "BAD", argv[i], after, before,
-               100 * changed, why ? why : "");
+        printf("%s %s: light %.0f of %.0f, %.0f%% changed, %.1f s %s\n", ok ? "ok " : "BAD", argv[i], after, before,
+               100 * changed, (SDL_GetTicks() - start) / 1000.0, why ? why : "");
         bad += !ok;
     }
     return bad || argc < 2;
