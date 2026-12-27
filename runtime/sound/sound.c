@@ -43,6 +43,7 @@ typedef struct {
     uint64_t pos;            /* 32.32 frames */
 } Voice;
 
+int sound_quiet;
 static Voice voice[NVOICE];
 static uint8_t hushed[NVOICE]; /* apart: a player's own choice, the voices are the same for everybody online */
 
@@ -96,6 +97,7 @@ static int32_t sample(const Voice *v, uint32_t a, uint32_t i) {
  * still count. */
 #define CROWD_LEN 54962
 #define DRUMS_LEN 50304
+#define MENU_LEN  110647 /* the 2.5 seconds of the menus */
 #define BED       0.166f
 
 static int endless(const Voice *v, uint32_t len) {
@@ -121,154 +123,219 @@ static void add_sound(int32_t *acc, const int16_t *s, int len, int rate, double 
     }
 }
 
-void sound_mix(int16_t *out, int n) {
-    static int32_t acc[2 * SOUND_MAX_FRAMES];
+/* ------------------------------------------------------------------ one frame's sound
+ * The game's voices, and in place of some of them better versions. Those still advance unheard: the game must not
+ * notice. */
+static struct {
+    int32_t acc[2 * SOUND_MAX_FRAMES];
+    int n;
+    Voice *music, *speech;
+    Voice *menu;         /* the menus' 2.5 seconds, when a whole song stands for them */
+    int crowd, drums;    /* they are to be heard */
+    int music_is_better; /* and so on: something else is heard for the game's own */
+    int speech_is_better;
+    int film;
+    int match; /* mixed as the PlayStation's */
+    int gag;   /* what is said belongs to a prop that a costume does not have */
+} mix;
+
+#define SPEECH_IN_MATCH(v) ((v) * 69 / 100)
+
+static int is_playing(const Voice *v) { return v && v->status == ST_PLAYING; }
+
+static void add(const int16_t *s) {
+    int i;
+    for (i = 0; i < 2 * mix.n; i++) mix.acc[i] += s[i];
+}
+
+static void mix_music(void) {
     static int16_t better[2 * SOUND_MAX_FRAMES];
-    Voice *music = V(RD32(ADR_MUSIC_HANDLE));
-    Voice *speech = V(RD32(ADR_SPEECH_HANDLE));
-    const int film = film_picture() >= 0;
-    int replaced, said, gag, match, crowd = 0, drums = 0;
-    Voice *menu = NULL;
-    int i, k;
+    const int playing = is_playing(mix.music), track = (int16_t)RD16(ADR_MUSIC_TRACK);
+    if (!mix.music) return;
+    if (!playing) {
+        at.idle += (uint32_t)mix.n;
+        if (at.idle > SOUND_RATE) at.track = -1;
+    } else {
+        at.idle = 0;
+        if (track != at.track) {
+            at.track = track;
+            at.pos = 0;
+        }
+    }
+    mix.music_is_better =
+        at.track >= 0 && console_music(at.track, at.pos, mix.music->vol, better, playing && !sound_quiet ? mix.n : 0);
+    if (!playing) return;
+    if (mix.music_is_better) add(better);
+    at.pos += (uint32_t)mix.n;
+}
+
+static void look_around(void) { /* what is playing says where in the game this is */
+    int k;
+    for (k = 0; k < NVOICE; k++) {
+        if (endless(&voice[k], DRUMS_LEN)) mix.drums = 1;
+        if (endless(&voice[k], CROWD_LEN)) mix.crowd = 1;
+        if (!mix.menu && endless(&voice[k], MENU_LEN)) mix.menu = &voice[k];
+    }
+    if (mix.crowd) mix.menu = NULL; /* the player selection keeps its own short loop */
+    if (!mix.crowd) at.crowd = 0;
+    if (!mix.drums) at.drums = 0;
+    mix.match = mix.drums && enhance_use[USE_MUSIC];
+    mix.film = film_picture() >= 0;
+    mix.gag =
+        costumes_worn() && at.bank == 387 && (at.line == 118 || at.line == 119); /* Wile E.'s rockets and springs */
+}
+
+static void mix_menu_song(void) {
+    static int16_t song[2 * SOUND_MAX_FRAMES];
+    if (!mix.menu) return;
+    if (!is_playing(mix.music) && menu_song_play(at.menu, mix.menu->vol, song, sound_quiet ? 0 : mix.n))
+        add(song);
+    else
+        mix.menu = NULL;
+    at.menu += (uint32_t)mix.n;
+}
+
+static void mix_speech(void) {
     static int16_t line[2 * SOUND_MAX_FRAMES];
-    if (n > SOUND_MAX_FRAMES) n = SOUND_MAX_FRAMES;
-    memset(acc, 0, sizeof acc);
-    replaced = 0;
-    if (music) {
-        int track = (int16_t)RD16(ADR_MUSIC_TRACK), playing = music->status == ST_PLAYING;
-        if (!playing) {
-            at.idle += (uint32_t)n;
-            if (at.idle > SOUND_RATE) at.track = -1;
-        } else {
-            at.idle = 0;
-            if (track != at.track) {
-                at.track = track;
-                at.pos = 0;
-            }
-        }
-        replaced =
-            at.track >= 0 && console_music(at.track, at.pos, music->vol, better, playing && !sound_quiet ? n : 0);
-        if (playing) at.pos += (uint32_t)n;
-    }
-    if (replaced && music->status == ST_PLAYING)
-        for (i = 0; i < 2 * n; i++) acc[i] = better[i];
-    for (k = 0; k < NVOICE && !menu; k++)
-        if (voice[k].used && voice[k].status == ST_PLAYING && !voice[k].stream && !voice[k].loops &&
-            voice[k].frames[0] == 110647)
-            menu = &voice[k]; /* the 2.5 seconds of the menus */
-    for (k = 0; k < NVOICE; k++) {
-        if (endless(&voice[k], DRUMS_LEN)) drums = 1;
-        if (endless(&voice[k], CROWD_LEN)) crowd = 1;
-    }
-    if (menu && crowd) menu = NULL; /* the player selection keeps its own short loop */
-    if (menu) {
-        if (!(music && music->status == ST_PLAYING) &&
-            menu_song_play(at.menu, menu->vol, better, sound_quiet ? 0 : n))
-            for (i = 0; i < 2 * n; i++) acc[i] += better[i];
-        else
-            menu = NULL;
-        at.menu += (uint32_t)n;
-    }
-    match = drums && enhance_use[USE_MUSIC];
-    if (!crowd) at.crowd = 0;
-    if (!drums) at.drums = 0;
-    gag = costumes_worn() && at.bank == 387 &&
-          (at.line == 118 || at.line == 119); /* said of Wile E.'s rockets and springs only */
-    said = !gag && speech && speech->status == ST_PLAYING && at.bank &&
-           console_speech(at.bank, at.line, at.said, speech->vol, line, sound_quiet ? 0 : n);
-    if (speech && speech->status == ST_PLAYING) at.said += (uint32_t)n;
-    if (said)
-        for (i = 0; i < 2 * n; i++) acc[i] += match ? line[i] * 69 / 100 : line[i];
-    for (k = 0; k < NVOICE; k++) {
-        Voice *v = &voice[k];
-        uint64_t step = ((uint64_t)v->rate << 32) / SOUND_RATE;
-        int32_t gl = v->vol * (v->pan > 64 ? 127 - v->pan : 64) / 64, gr = v->vol * (v->pan < 64 ? v->pan : 64) / 64;
-        if (!v->used || v->status != ST_PLAYING) continue;
-        if (film || hushed[k] || (gag && v == speech)) gl = gr = 0;
-        if (match && v == speech) {
-            gl = gl * 69 / 100;
-            gr = gr * 69 / 100;
-        }
-        if (match && !v->stream) {
-            const int16_t *ps;
-            int len, number = v->frames[0] == CROWD_LEN && !v->loops      ? 6
-                              : v->frames[0] == DRUMS_LEN && !v->loops    ? 18
-                              : v->frames[0] == 26830 && v->rate == 11025 ? 4
-                              : v->frames[0] == 19323 && v->rate == 11025 ? 10
-                                                                          : -1;
-            float gain = number == 6    ? BED * (float)v->vol / 127
-                         : number == 18 ? BED * (float)v->vol / 50
-                                        : (float)v->vol / 127;
-            if (v->frames[0] == 10117) gl = gr = gl * 53 / 100; /* the shoes */
-            if (number >= 0 && !hushed[k]) {
-                if ((ps = console_match_sound(number, &len))) {
-                    add_sound(acc, ps, len, CONSOLE_RATE,
-                              number == 6    ? at.crowd
-                              : number == 18 ? at.drums
-                                             : (double)v->pos / 4294967296.0 * SOUND_RATE / v->rate,
-                              n, gain, number == 6 || number == 18);
-                    gl = gr = 0;
-                } else
-                    gl = gr = (int)(gain * 127);
-            }
-        }
-        if (menu && !v->stream && !v->loops && v->frames[0] == CROWD_LEN)
-            gl = gr = 0; /* the crowd there is another 2.5 seconds over and over */
-        for (i = 0; i < n; i++) {
-            uint32_t b = v->stream ? v->play : 0, f = (uint32_t)(v->pos >> 32), f2, a;
-            int32_t t = (int32_t)(v->pos >> 17 & 0x7fff), l, r;
-            if (f >= v->frames[b]) {
-                v->pos -= (uint64_t)v->frames[b] << 32;
-                if (v->stream) {
-                    v->full[b] = 0;
-                    v->play ^= 1;
-                    if (!v->full[v->play]) {
-                        v->status = ST_DONE;
-                        v->pos = 0;
-                        break;
-                    } /* ran dry: Miles reports DONE */
-                } else if (v->loops == 1 || !v->frames[b]) {
-                    v->status = ST_DONE;
-                    break;
-                } else if (v->loops > 1)
-                    v->loops--;
-                i--;
-                continue;
-            }
-            f2 = f + 1 < v->frames[b] ? f + 1 : f;
-            a = v->addr[b];
-            if (v->stereo) {
-                l = sample(v, a, 2 * f);
-                l += (sample(v, a, 2 * f2) - l) * t >> 15;
-                r = sample(v, a, 2 * f + 1);
-                r += (sample(v, a, 2 * f2 + 1) - r) * t >> 15;
-            } else {
-                l = sample(v, a, f);
-                l += (sample(v, a, f2) - l) * t >> 15;
-                r = l;
-            }
-            if (v != menu && !(replaced && v == music) && !(said && v == speech)) {
-                acc[2 * i] += l * gl / 127;
-                acc[2 * i + 1] += r * gr / 127;
-            } /* the voice still advances: the game must not notice */
-            v->pos += step;
-        }
-    }
-    if (match)
-        for (i = 0; i < 2 * n; i++)
-            acc[i] = acc[i] * 185 / 256; /* its effects are at 0.72: room for several at once */
-    if (!film)
+    int i;
+    if (!is_playing(mix.speech)) return;
+    mix.speech_is_better = !mix.gag && at.bank &&
+                           console_speech(at.bank, at.line, at.said, mix.speech->vol, line, sound_quiet ? 0 : mix.n);
+    at.said += (uint32_t)mix.n;
+    if (!mix.speech_is_better) return;
+    if (mix.match)
+        for (i = 0; i < 2 * mix.n; i++) line[i] = (int16_t)SPEECH_IN_MATCH(line[i]);
+    add(line);
+}
+
+static void mix_film(void) {
+    int len, rate;
+    const int16_t *s;
+    if (!mix.film) {
         at.film = 0;
-    else {
-        int len, rate;
-        const int16_t *s = film_sound(&len, &rate);
-        const float volume = (float)RD16(ADR_VIDEO_VOLUME) / 127;
-        if (s && !sound_quiet) add_sound(acc, s, len, rate, at.film, n, volume, 0);
-        at.film += (uint32_t)n;
+        return;
     }
-    if (crowd) at.crowd += (uint32_t)n;
-    if (drums) at.drums += (uint32_t)n;
-    for (i = 0; i < 2 * n; i++) out[i] = (int16_t)(acc[i] > 32767 ? 32767 : acc[i] < -32768 ? -32768 : acc[i]);
+    s = film_sound(&len, &rate);
+    if (s && !sound_quiet) add_sound(mix.acc, s, len, rate, at.film, mix.n, (float)RD16(ADR_VIDEO_VOLUME) / 127, 0);
+    at.film += (uint32_t)mix.n;
+}
+
+typedef struct {
+    int32_t left, right; /* of 127 */
+} Loudness;
+
+/* The PlayStation's number for one of the match's sounds, or -1. */
+enum { NUMBER_CROWD = 6, NUMBER_DRUMS = 18 };
+
+static int match_sound_number(const Voice *v) {
+    if (!v->loops) return v->frames[0] == CROWD_LEN ? NUMBER_CROWD : v->frames[0] == DRUMS_LEN ? NUMBER_DRUMS : -1;
+    if (v->rate != 11025) return -1;
+    return v->frames[0] == 26830 ? 4 : v->frames[0] == 19323 ? 10 : -1;
+}
+
+static void mix_match_sound(const Voice *v, int is_hushed, Loudness *loud) {
+    enum { SHOES_LEN = 10117 };
+
+    const int number = match_sound_number(v);
+    const int16_t *better;
+    double from = (double)v->pos / 4294967296.0 * SOUND_RATE / v->rate;
+    float gain = (float)v->vol / 127;
+    int len;
+    if (v->frames[0] == SHOES_LEN) loud->left = loud->right = loud->left * 53 / 100;
+    if (number < 0 || is_hushed) return;
+    if (number == NUMBER_CROWD) {
+        from = at.crowd;
+        gain = BED * (float)v->vol / 127;
+    } else if (number == NUMBER_DRUMS) {
+        from = at.drums;
+        gain = BED * (float)v->vol / 50;
+    }
+    better = console_match_sound(number, &len);
+    if (better)
+        add_sound(mix.acc, better, len, CONSOLE_RATE, from, mix.n, gain,
+                  number == NUMBER_CROWD || number == NUMBER_DRUMS);
+    loud->left = loud->right = better ? 0 : (int)(gain * 127);
+}
+
+static Loudness loudness(const Voice *v, int is_hushed) {
+    Loudness l = {v->vol * (v->pan > 64 ? 127 - v->pan : 64) / 64, v->vol * (v->pan < 64 ? v->pan : 64) / 64};
+    if (mix.film || is_hushed || (mix.gag && v == mix.speech)) l.left = l.right = 0;
+    if (mix.match && v == mix.speech) {
+        l.left = SPEECH_IN_MATCH(l.left);
+        l.right = SPEECH_IN_MATCH(l.right);
+    }
+    if (mix.match && !v->stream) mix_match_sound(v, is_hushed, &l);
+    if (v == mix.menu || (mix.menu && endless(v, CROWD_LEN)) || (mix.music_is_better && v == mix.music) ||
+        (mix.speech_is_better && v == mix.speech))
+        l.left = l.right = 0;
+    return l;
+}
+
+/* The end of what was playing: on to the next buffer, or round again. 0 = that was all. */
+static int goes_on(Voice *v, uint32_t b) {
+    v->pos -= (uint64_t)v->frames[b] << 32;
+    if (v->stream) {
+        v->full[b] = 0;
+        v->play ^= 1;
+        if (v->full[v->play]) return 1;
+        v->pos = 0; /* ran dry: Miles reports DONE */
+    } else if (v->loops != 1 && v->frames[b]) {
+        if (v->loops > 1) v->loops--;
+        return 1;
+    }
+    v->status = ST_DONE;
+    return 0;
+}
+
+static int32_t between(const Voice *v, uint32_t a, uint32_t i, uint32_t next, int32_t t) {
+    const int32_t from = sample(v, a, i);
+    return from + ((sample(v, a, next) - from) * t >> 15);
+}
+
+static void mix_voice(Voice *v, Loudness loud) {
+    const uint64_t step = ((uint64_t)v->rate << 32) / SOUND_RATE;
+    int i = 0;
+    while (i < mix.n) {
+        const uint32_t b = v->stream ? v->play : 0, f = (uint32_t)(v->pos >> 32), a = v->addr[b];
+        const uint32_t next = f + 1 < v->frames[b] ? f + 1 : f;
+        const int32_t t = (int32_t)(v->pos >> 17 & 0x7fff);
+        int32_t l, r;
+        if (f >= v->frames[b]) {
+            if (!goes_on(v, b)) return;
+            continue;
+        }
+        if (v->stereo) {
+            l = between(v, a, 2 * f, 2 * next, t);
+            r = between(v, a, 2 * f + 1, 2 * next + 1, t);
+        } else
+            l = r = between(v, a, f, next, t);
+        mix.acc[2 * i] += l * loud.left / 127;
+        mix.acc[2 * i + 1] += r * loud.right / 127;
+        v->pos += step;
+        i++;
+    }
+}
+
+void sound_mix(int16_t *out, int n) {
+    int i, k;
+    memset(&mix, 0, sizeof mix);
+    mix.n = n > SOUND_MAX_FRAMES ? SOUND_MAX_FRAMES : n;
+    mix.music = V(RD32(ADR_MUSIC_HANDLE));
+    mix.speech = V(RD32(ADR_SPEECH_HANDLE));
+    mix_music();
+    look_around();
+    mix_menu_song();
+    mix_speech();
+    for (k = 0; k < NVOICE; k++)
+        if (voice[k].used && is_playing(&voice[k])) mix_voice(&voice[k], loudness(&voice[k], hushed[k]));
+    mix_film();
+    if (mix.crowd) at.crowd += (uint32_t)mix.n;
+    if (mix.drums) at.drums += (uint32_t)mix.n;
+    for (i = 0; i < 2 * mix.n; i++) {
+        const int32_t v =
+            mix.match ? mix.acc[i] * 185 / 256 : mix.acc[i]; /* its effects are at 0.72: room for several */
+        out[i] = (int16_t)(v > 32767 ? 32767 : v < -32768 ? -32768 : v);
+    }
 }
 
 /* state of the emulated sound card, for run checksums (what is heard may differ, this may not) */
@@ -280,7 +347,6 @@ uint32_t sound_hash(uint32_t h) {
 }
 
 static uint64_t done;
-int sound_quiet;
 
 void sound_init(void) {
     snap_region(voice, sizeof voice);

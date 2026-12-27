@@ -186,6 +186,9 @@ int UdpSocket::Receive(uint8_t *data, size_t size, NetAddress &from) {
     const int got = static_cast<int>(recvfrom(static_cast<SocketHandle>(handle), reinterpret_cast<char *>(data), static_cast<int>(size), 0,
                                               reinterpret_cast<sockaddr *>(&address), &length));
     if (got < 0) {
+#ifdef _WIN32
+        if (WSAGetLastError() == WSAEMSGSIZE) return 0; // (added for Space Jam: too long to be ours; more may wait behind it)
+#endif
         return -1;
     }
     from = NetAddress{};

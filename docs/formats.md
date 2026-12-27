@@ -144,7 +144,7 @@ empty), `TRON` (scoreboard), `MSGS` (signs), `BALL`, `MARVIN`. Colours with bit 
 from 36 before the start. There: 3 bytes a step (bank in the low 6 bits, address), `FF` = end.
 
 **A pose**: how many pieces, how many of those are 16 x 16, a byte, then the pieces: y (top bit: upside down; the rest - 99), x (top bit: mirrored;
-7 bits with sign), and 4 tile numbers (16 x 16) or 1 (8 x 8). Lone pixels are the shadow.
+7 bits with sign), and 4 tile numbers (16 x 16) or 1 (8 x 8). Lone black dots, also those hanging on to the feet, are the shadow.
 
 **A tile number**: high byte = entry of the table at 8BCDh (address, bank, size). Size bit 7: plain tiles of 32 bytes. Else size bytes each:
 4 bytes say which of the 32 are not 0, then those.

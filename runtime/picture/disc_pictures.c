@@ -34,7 +34,7 @@ static int read_picture(const uint8_t *form, const uint8_t *file_end, DiscPictur
         const uint32_t n = be(chunk + 4, 4);
         const uint8_t *data = chunk + 8;
         if (n > (uint32_t)(end - data)) break;
-        if (!memcmp(chunk, "BMHD", 4)) {
+        if (!memcmp(chunk, "BMHD", 4) && n > 10) {
             p->w = (int)be(data, 2);
             p->h = (int)be(data + 2, 2);
             packed = data[10];

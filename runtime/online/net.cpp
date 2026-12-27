@@ -31,6 +31,7 @@ using port::UdpSocket;
 
 namespace {
 constexpr int kProtocol = 9, kMostMachines = 4, kMostSeats = 2, kMostAhead = 8, kInputs = 128, kHashEvery = 60;
+constexpr size_t kMostConfig = 4096;
 using Controls = std::array<uint16_t, kMostSeats>;
 
 uint64_t NowMs() {
@@ -321,7 +322,7 @@ void TakeControls(Link &link, Reader in) {
                 known = at + 1;
             }
     }
-    if (hashFrame) link.hashes[hashFrame] = hash;
+    if (hashFrame && hashFrame < frame + kInputs) link.hashes[hashFrame] = hash;
     if (!fresh) return;
     link.theirAhead = theirs;
     link.echo = sent;
@@ -351,7 +352,7 @@ void Compare() {
 void Hello(const NetAddress &from, Reader in) { // hosting, before the match
     const unsigned protocol = in.U16();
     const uint32_t theirs = in.U32();
-    const int n = static_cast<int>(in.U8());
+    const int n = std::clamp(static_cast<int>(in.U8()), 1, kMostSeats);
     const std::string name = NameOf(in.Text().c_str());
     if (!in.ok) return;
     Link *link = LinkFrom(from);
@@ -371,7 +372,7 @@ void Hello(const NetAddress &from, Reader in) { // hosting, before the match
     if (!link) {
         Link l;
         l.address = from;
-        l.people = std::clamp(n, 1, kMostSeats);
+        l.people = n;
         links.push_back(l);
         link = &links.back();
         fprintf(stderr, "[online] a machine with %d joined\n", l.people);
@@ -463,10 +464,16 @@ void Receive() {
                 local = static_cast<int>(in.U8());
                 delayFrames = std::clamp(static_cast<int>(in.U8()), 0, 6);
                 if (machines < 2 || machines > kMostMachines || local < 1 || local >= machines) break;
-                for (int m = 0; m < machines; m++) people[m] = std::clamp(static_cast<int>(in.U8()), 1, kMostSeats);
+                int players = 0;
+                for (int m = 0; m < machines; m++) {
+                    people[m] = std::clamp(static_cast<int>(in.U8()), 1, kMostSeats);
+                    players += people[m];
+                }
                 config = in.Text();
                 agreed = in.U32();
-                if (in.ok && MINI_OF(agreed) <= 6 && COURT(agreed) <= 9) Begin();
+                if (in.ok && players <= NPADS && config.size() <= kMostConfig && MINI_OF(agreed) <= 6 &&
+                    COURT(agreed) <= 9)
+                    Begin();
             }
             break;
         case kRefuse: {
@@ -686,7 +693,7 @@ int net_open(const NetOptions *o, const char *data_dir) {
         return 0;
     }
     if (opt.hosting) {
-        char cfg[4096];
+        char cfg[kMostConfig];
         const size_t n = dos_get_file("SJ.CFG", cfg, sizeof cfg);
         config.assign(cfg, n);
         agreed = cheats;

@@ -36,7 +36,7 @@ In `picture/`:
 - **Never share `build/`**: it contains the game. Nothing from it may get into the repository: run `python tools/check_clean.py` before
   every commit.
 - **The game must run the same with and without every improvement.** Pictures are only changed on their way to the screen. Otherwise
-  online play breaks.
+  online play breaks. One exception, never online: the film before a tournament (`film.c`).
 - State the game depends on must be registered with `snap_region`, or rewinding loses it.
 - Game addresses are written as in the file: `G(0x138744)`.
 
@@ -53,7 +53,7 @@ Other changes need only the compiler (`build.bat`, or `cmake --build build/out`)
 
     python tests/regression.py [NAME ...] [--quick] [--record] [--jobs N]
 
-Plays 20 scripted games without a window and compares checksums of the game, the pictures and the sound with `tests/expected.json`.
+Plays scripted games without a window and compares checksums of the game, the pictures and the sound with `tests/expected.json`.
 The game's must never change. After an intended change to pictures or sound: look or listen, then `--record`. `--quick` leaves out
 the three long ones; needs all discs.
 
@@ -61,6 +61,8 @@ the three long ones; needs all discs.
     python -m unittest discover tests   the tools
 
 These two need no disc.
+
+    python tests/attack.py              online play, against garbage and hostile packets
 
 One game by hand:
 
@@ -95,4 +97,4 @@ Keys are PC scancodes in hexadecimal: `1100:1c` presses Enter at frame 1100.
 
 Every push checks that nothing from the game is in the repository, compiles the program on Windows and Mac, and runs the tests that need
 no disc (`.github/workflows/ci.yml`); `tools/stub.py` stands in for the translated game. Run `tests/regression.py` yourself before you
-push. A tag `v1.2` makes a release of the source, never a program: that would contain the game.
+push. A tag `v1.2.3` makes a release of the source with `docs/releases/v1.2.3.md` as its text, never a program: that would contain the game.
