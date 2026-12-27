@@ -17,6 +17,7 @@ import struct
 import subprocess
 import sys
 import tarfile
+import time
 import urllib.request
 import zipfile
 from pathlib import Path, PurePosixPath
@@ -86,7 +87,7 @@ PARTS = {  # system: zig, Python, Capstone, librashader: name and SHA-256
             "macosx_10_9_x86_64",
             "8c4a1d7134d7d5290e5d77066500385f2c7a4bf66835ccbfde5180042d508b3c",
         ),
-        ("x86_64-macos", "8b2a50cefacf4073e8fa4757bec30242a788068c4096a580d94430688c184767"),
+        None,  # their file is for arm64
     ),
 }
 SDL_WINDOWS = "https://github.com/libsdl-org/SDL/releases/download/release-2.32.10/SDL2-devel-2.32.10-VC.zip"
@@ -104,8 +105,16 @@ def download(url: str, sha256: str = "") -> bytes:
     CACHE.mkdir(parents=True, exist_ok=True)
     kept = CACHE / hashlib.sha256(url.encode()).hexdigest()
     if not kept.exists():
-        with urllib.request.urlopen(url) as answer:
-            kept.write_bytes(answer.read())
+        for wait in (5, 20, 60, 0):  # servers can be busy
+            try:
+                with urllib.request.urlopen(url, timeout=120) as answer:
+                    kept.write_bytes(answer.read())
+                break
+            except OSError as problem:
+                print(f"{url}: {problem}", flush=True)
+                if not wait:
+                    raise
+                time.sleep(wait)
     data = kept.read_bytes()
     if sha256 and hashlib.sha256(data).hexdigest() != sha256:
         kept.unlink()
@@ -208,12 +217,12 @@ def put_libraries(folder: Path) -> None:
 
 
 def put_filters(system: str, out: Path, built: Path | None) -> None:
-    if system.startswith("linux"):
-        if not built:
-            sys.exit("--filters is needed")
+    if built:
         shutil.copytree(built, out)
         put_shaders(out / "shaders")
         return
+    if not PARTS[system][3]:
+        sys.exit("--filters is needed")
     name, sha = PARTS[system][3]
     release = f"https://github.com/SnowflakePowered/librashader/releases/download/librashader-v{LIBRASHADER}"
     new = out / "librashader"
@@ -221,9 +230,10 @@ def put_filters(system: str, out: Path, built: Path | None) -> None:
     ending = ".dll" if "windows" in system else ".dylib"
     library = next(p for p in new.rglob("*") if p.suffix == ending)
     shutil.copy2(library, out / f"librashader{ending}")
-    for text in [p for p in new.rglob("*") if re.search("licen[sc]e", p.name, re.I) and p.is_file()]:
-        (out / "licenses").mkdir(exist_ok=True)
-        shutil.copy2(text, out / "licenses")
+    (out / "licenses").mkdir()
+    for text in ("LICENSE.md", "LICENSE-GPL.md"):  # not in their zip
+        source = f"https://raw.githubusercontent.com/SnowflakePowered/librashader/librashader-v{LIBRASHADER}/{text}"
+        (out / "licenses" / text).write_bytes(download(source))
     shutil.rmtree(new)
     put_shaders(out / "shaders")
 
@@ -364,6 +374,6 @@ if __name__ == "__main__":
     options.add_argument("version")
     options.add_argument("out", type=Path)
     options.add_argument("--sdl", type=Path, help="what sdl.sh made (Linux and Mac)")
-    options.add_argument("--filters", type=Path, help="what filters.sh made (Linux)")
+    options.add_argument("--filters", type=Path, help="what filters.sh made (Linux and Intel Macs)")
     given = options.parse_args()
     main(given.system, given.version, given.out.resolve(), given.sdl, given.filters)

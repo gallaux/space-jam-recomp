@@ -195,7 +195,10 @@ static const char *open_library(void) {
     b = SDL_GetBasePath();
     snprintf(p, sizeof p, "%s" LIBRA_FILE, b ? b : "");
     SDL_free(b);
-    if (!(o = SDL_LoadObject(p))) return why = "Filters need " LIBRA_FILE " beside the program (see README)";
+    if (!(o = SDL_LoadObject(p))) {
+        fprintf(stderr, "[filter] %s\n", SDL_GetError());
+        return why = "Filters need " LIBRA_FILE " beside the program (see README)";
+    }
 #define L_(n)                                              \
     *(void **)&lib_##n = SDL_LoadFunction(o, "libra_" #n); \
     all = all && lib_##n;
