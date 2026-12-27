@@ -21,6 +21,7 @@ from regression import BUILD, program
 HELLO, WELCOME, REFUSE, START, CONTROLS, BYE = range(1, 7)
 SECONDS = 8  # of garbage
 FRAMES = "1500"
+FOLDERS = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
 random.seed(1996)
 
 
@@ -40,7 +41,7 @@ def text(s: bytes) -> bytes:
 
 
 def run(port: int, *options: str) -> subprocess.Popen[str]:
-    folder = tempfile.mkdtemp()
+    folder = tempfile.mkdtemp(dir=FOLDERS.name)
     command = [str(program()), str(BUILD / "data"), folder, folder, FRAMES, "0", "--port", str(port), *options]
     return subprocess.Popen(command, stderr=subprocess.PIPE, stdout=subprocess.DEVNULL, text=True, errors="replace")
 

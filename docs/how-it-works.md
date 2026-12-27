@@ -1,11 +1,11 @@
 # How it works
 
-`build.py` does four things:
+`build.py` (for developers) and `setup.py` (what a download runs) do four things:
 
 1. `tools/iso.py`, `saturn.py`, `psx.py`, `snes.py` unpack the discs and the SNES game into `build/data`, `saturn`, `psx`, `snes`.
 2. `tools/recomp.py` translates `SJ.EXE` (32-bit, Watcom) into C, in `build/gen`. One C function `F_xxxxxxxx` per game function.
 3. `runtime/` stands in for DOS and the PC.
-4. CMake builds `SpaceJam` (the game) and `sj_headless` (tests, no window).
+4. `SpaceJam` is compiled: by CMake with your compiler, which also makes `sj_headless` (tests, no window), or by `tools/compile.py` with the zig in the download.
 
 ## Where things are
 
@@ -29,7 +29,7 @@ In `picture/`:
 | `match.h` | matches: widescreen, courts, marks, pause, and which file does which |
 | `costumes.c`, `costumes.inc` | which SNES picture stands for which, and where the ball is held in dunks |
 
-`tools/` unpacks and translates; `tests/` below.
+`tools/` unpacks and translates; `packaging/` puts the downloads together; `tests/` below.
 
 ## Rules
 
@@ -97,4 +97,18 @@ Keys are PC scancodes in hexadecimal: `1100:1c` presses Enter at frame 1100.
 
 Every push checks that nothing from the game is in the repository, compiles the program on Windows and Mac, and runs the tests that need
 no disc (`.github/workflows/ci.yml`); `tools/stub.py` stands in for the translated game. Run `tests/regression.py` yourself before you
-push. A tag `v1.2.3` makes a release of the source with `docs/releases/v1.2.3.md` as its text, never a program: that would contain the game.
+push. A tag `v1.2.3`
+makes a release with `docs/releases/v1.2.3.md` as its text.
+
+## Downloads
+
+`packaging/release.py` makes one for each system: this source, zig, Python with Capstone, SDL2, the filters. There is no finished program in it: that would contain
+the game. To make them without a release, start the workflow by hand on GitHub. `packaging/check.py` tries each one there.
+
+`recomplauncher.json` tells launchers how to use a download ([its format](https://github.com/elripalda/RecompLauncher/blob/main/docs/DEVELOPERS.md)):
+
+    SpaceJamRecomp --prepare --game=ISO [--saturn=CUE] [--psx=CUE] [--bball=SFC] --data FOLDER
+    SpaceJamRecomp --play --data FOLDER
+
+It names settings as `runtime/app/settings.c` does; `tests/test_tools.py` compares them. Another release makes the game again, from the discs' files it kept.
+To check zig's program as the other: `python tools/compile.py --headless`, then `tests/regression.py` with `SJ_HEADLESS` set to it.

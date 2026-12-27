@@ -3,7 +3,7 @@
 **Static recompilation of *Space Jam* (Sculptured Software / Acclaim, DOS, 1996) to native C.**
 
 No DOSBox: the original x86 code is translated to C and built for your computer. It takes the best graphics and sound of the DOS, Saturn and
-PlayStation versions, shows more of the court, and lets four people play, also online. **Windows and Mac.**
+PlayStation versions, shows more of the court, and lets four people play, also online. **Windows, Mac and Linux.**
 
 <p align="center"><img src="docs/images/four-players.jpg" alt="Four players, widescreen" width="854"></p>
 
@@ -43,26 +43,49 @@ Nine filters, in F1 > Display or with F12. Two of them, up close:
 |---|---|
 | Matches, tournament, mini-games, films, credits | ✅ |
 | Windows, Mac | ✅ |
+| Linux, Steam Deck | 🚧 builds and passes the tests that need no disc; nobody has played it there yet. No TV filters |
 | Controllers | ✅ |
 | Saturn and PlayStation pictures, music, commentary | ✅ |
 | Online | 🚧 works between copies on one computer with simulated delays, not yet tried between two |
 
-## Build
+## Get it
 
-1. Install Python 3, then `pip install capstone`.
-2. Install the compiler:
-   - **Windows:** Visual Studio with C++, CMake, Ninja, and SDL2's [VC development package](https://github.com/libsdl-org/SDL/releases/tag/release-2.32.10) unpacked in `deps/`.
-   - **Mac:** `xcode-select --install`, then `brew install cmake sdl2`.
-3. Give it your discs, or a folder with all of them:
+You need your own **Space Jam CD for DOS, as an `.iso` image**. If you have them too, the Saturn and PlayStation versions (USA, `.cue` and `.bin`) and
+*Looney Tunes B-Ball* (SNES, USA) make it better.
+
+Nothing has to be installed: the download brings its own compiler, and makes the game from your disc in a minute or two, the first time only.
+
+<a href="https://recomplauncher.com"><picture><source media="(prefers-color-scheme: dark)" srcset="https://recomplauncher.com/assets/press/launcher/badge-light.svg"><img alt="Get it on RecompLauncher" src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg" height="48"></picture></a>
+
+**With [RecompLauncher](https://recomplauncher.com)**: install the game, give it your disc, Play. The settings are on its page there, and it backs up your saves.
+
+**By itself**, from the [releases](https://github.com/gallaux/space-jam-recomp/releases):
+
+| Computer | File | Start |
+|---|---|---|
+| Windows 10 or 11 | `…-windows-x64.zip` | Unpack it, open `SpaceJamRecomp.exe` and choose your discs |
+| Linux, Steam Deck | `…-linux-x64.AppImage` | Allow it to run, open it and choose your discs |
+| Linux on ARM | `…-linux-arm64.AppImage` | The same. Needs OpenGL 3.3 |
+| Mac | `…-macos-arm64.zip` (M1 and later), `…-macos-x64.zip` (Intel) | In a terminal: `xattr -dr com.apple.quarantine FOLDER`, then `FOLDER/SpaceJamRecomp DISC.iso` |
+
+To add another disc later, drop it on the program, or start it with the disc behind its name. The game and your saves are in `recompdata` next to it (AppImage:
+`~/.local/share/SpaceJamRecomp`).
+
+Your PC may warn about a program it does not know: this one is not signed.
+
+## Build it yourself
+
+For working on it. You need Python 3 with `pip install capstone`, and:
+
+- **Windows:** Visual Studio with C++, CMake, Ninja, and SDL2's [VC development package](https://github.com/libsdl-org/SDL/releases/tag/release-2.32.10) unpacked in `deps/`.
+- **Mac:** `xcode-select --install`, then `brew install cmake sdl2`. **Linux:** a C++ compiler, CMake and SDL2's development package.
 
 ```
 python build.py DOS.iso [Saturn.cue] [PlayStation.cue] [LooneyTunesBBall.sfc]
 ```
 
-The result is `build/SpaceJam` (`.exe` on Windows). To add another disc later, run it again with just that one.
-
-Optional, for the CRT filters: put [librashader](https://github.com/SnowflakePowered/librashader) 0.12 and RetroArch's
-[slang-shaders](https://github.com/libretro/slang-shaders) (as `shaders/`) in `deps/librashader/` before building.
+The result is `build/SpaceJam`. For the CRT filters, put [librashader](https://github.com/SnowflakePowered/librashader) 0.12 and RetroArch's
+[slang-shaders](https://github.com/libretro/slang-shaders) (as `shaders/`) in `deps/librashader/` before.
 
 ## Play
 
@@ -81,7 +104,7 @@ Four can play, in any mix. Controllers come first, keyboard players fill the pla
 - **F1** (Select or Guide on a controller): all settings, keys and cheats. The mouse works there and on the main menu. **F11**: full screen. **F12**: next filter.
 - On a controller, **B** goes back: from Select Team and the player selection, to the main menu (Esc on a keyboard). Between two games of a tournament it does nothing; Esc there ends the tournament.
 - Up to three people a side. The computer plays the rest.
-- Saves and settings are in `build/saves`.
+- Saves and settings are in `recompdata/saves` (`build/saves` when you built it yourself).
 
 ## Online
 

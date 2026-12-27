@@ -201,6 +201,13 @@ def put_shaders(out: Path) -> None:
     print(f"{len(seen)} files of shaders")
 
 
+def put_libraries(folder: Path) -> None:
+    python = folder / "toolchain/python" / ("python.exe" if os.name == "nt" else "bin/python3")
+    subprocess.run([python, "-B", folder / "tools/compile.py", "--libraries"], check=True)
+    size = sum(p.stat().st_size for p in (folder / "toolchain/libraries").rglob("*") if p.is_file())
+    print(f"libraries: {size / 1e6:.0f} MB")
+
+
 def put_filters(system: str, out: Path) -> None:
     part = PARTS[system][3]
     if not part:
@@ -300,6 +307,8 @@ def main(system: str, version: str, out: Path, built: Path | None) -> None:
     put_python(system, tools / "python")
     put_sdl(system, tools / "sdl2", built)
     put_filters(system, tools / "filters")
+    if system.startswith("windows"):
+        put_libraries(folder)
     put_starter(system, folder, tools / "zig")
     if system.startswith("linux"):
         result = out / f"{name}.AppImage"

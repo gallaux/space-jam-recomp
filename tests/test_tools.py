@@ -2,13 +2,16 @@
 
 from __future__ import annotations
 
+import json
+import re
 import struct
 import sys
 import tempfile
 import unittest
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "tools"))
 
 import psx_pictures  # noqa: E402
 from disc import DATA, RAW_SECTOR, Image, WrongDisc, group, read_cue, rgb  # noqa: E402
@@ -101,6 +104,25 @@ class Pictures(unittest.TestCase):
         colours, pictures = psx_pictures.plain(data)
         self.assertEqual(colours, [0, 0x1F])
         self.assertEqual(pictures, [(8, 4, (bytes(4) + b"\1" * 4) * 4)])
+
+
+class LauncherFile(unittest.TestCase):
+    """recomplauncher.json writes settings.ini: its keys, and how many choices each has, are those of settings.c."""
+
+    def test_settings(self) -> None:
+        code = (ROOT / "runtime/app/settings.c").read_text(encoding="utf-8")
+        names = re.findall(r'"(\w+)"', re.search(r"ini_name\[NSETTING\] = \{(.*?)\};", code, re.S)[1])
+        rows = re.search(r"feature\[NSETTING\] = \{(.*?)\n\};", code, re.S)[1]
+        lists = re.findall(r"\{P_\w+,.*?,\s*(\w+)\},", rows, re.S)
+        self.assertEqual(len(names), len(lists))
+        choices = {"NULL": 2}
+        for name, body in re.findall(r"static const char \*const (\w+)\[\] = \{(.*?)\};", code, re.S):
+            choices[name] = len(re.findall(r'"[^"]*"', body))
+        expected = {name: choices[which] for name, which in zip(names, lists)}
+        for setting in json.loads((ROOT / "recomplauncher.json").read_text(encoding="utf-8"))["settings"]:
+            values = sorted(int(choice["set"][setting["id"]]) for choice in setting["choices"])
+            self.assertEqual(values, list(range(expected[setting["id"]])), setting["id"])
+            self.assertIn(int(setting["defaults"][setting["id"]]), values)
 
 
 if __name__ == "__main__":

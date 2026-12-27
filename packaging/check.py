@@ -21,11 +21,15 @@ def main(folder: Path) -> None:
     if refused.returncode != 1 or "wrong-input game" not in refused.stdout:
         sys.exit(f"--prepare with no disc: {refused.returncode}\n{refused.stdout}{refused.stderr}")
     subprocess.run([python, folder / "tools/stub.py"], check=True)
+    cache = data / "cache"
+    os.environ["ZIG_GLOBAL_CACHE_DIR"] = os.environ["ZIG_LOCAL_CACHE_DIR"] = str(cache)
     subprocess.run([python, folder / "tools/compile.py"], check=True)
     subprocess.run([python, folder / "tools/compile.py", "--headless"], check=True)
     made = sorted((folder / "build").glob("*-zig*"))
     if len(made) != 2:
         sys.exit(f"made: {made}")
+    if os.name == "nt" and (more := list(cache.rglob("*.lib"))):
+        sys.exit(f"zig built libraries, which takes players minutes: {more}")
     print("the download works:", *(f"{p.name} {p.stat().st_size}" for p in made))
 
 

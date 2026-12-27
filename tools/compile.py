@@ -8,8 +8,11 @@ from __future__ import annotations
 import hashlib
 import os
 import platform
+import re
+import shutil
 import subprocess
 import sys
+import tempfile
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -21,6 +24,16 @@ WINDOWS, MAC = os.name == "nt", sys.platform == "darwin"
 # The same results from every compiler and processor, or two computers online would drift apart.
 SAME = ["-ffp-contract=off", "-fwrapv", "-fno-strict-aliasing", "-fno-sanitize=all"]
 FLAGS = ["-O2", *SAME, "-w", "-DNOMINMAX", "-DSDL_MAIN_HANDLED"]
+
+LIBRARIES = ROOT / "toolchain/libraries"
+LINK_WINDOWS = [
+    "-lldmingw",
+    "-NOLOGO",
+    "-MACHINE:X64",
+    "-STACK:16777216",
+    "-BREPRO",
+    "-ALTERNATENAME:__image_base__=__ImageBase",
+]
 
 Progress = Callable[[float, str], None]
 
@@ -68,6 +81,49 @@ def compile_one(source: Path, result: Path, flags: list[str], headers: str) -> N
         result.with_suffix(".stamp").write_text(stamp)
 
 
+def put_together(parts: list[Path], program: Path, headless: bool) -> None:
+    _, link = sdl()
+    if (LIBRARIES / "order.txt").exists():
+        libraries = [str(LIBRARIES / name) for name in (LIBRARIES / "order.txt").read_text().split()]
+        system = "console" if headless else "windows"
+        dll = ROOT / "toolchain/sdl2/lib/x64/SDL2.dll"
+        options = [*LINK_WINDOWS, f"-SUBSYSTEM:{system},6.0", f"-OUT:{program}"]
+        run([*zig(), "lld-link", *options, *map(str, parts), str(dll), *libraries])
+        return
+    if WINDOWS:
+        link += ["-lws2_32", "-liphlpapi"] + ([] if headless else ["-Wl,--subsystem,windows"])
+    elif not MAC:
+        link += ["-lm", "-lpthread", "-ldl", "-Wl,-rpath,$ORIGIN"]
+    else:
+        link += ["-Wl,-rpath,@loader_path"]
+    run([*zig(), "c++", *target(), "-O2", "-s", *map(str, parts), *link, "-o", str(program)])
+
+
+def keep_libraries() -> None:
+    """For the Windows download. zig makes the C and C++ libraries at its first use: minutes, and version 0.17.1 can stop for
+    ever while doing so. With these it only has to link."""
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
+        source, program, cache = (Path(folder) / name for name in ("a.cpp", "a.exe", "cache"))
+        source.write_text("int main(int, char **) { return 0; }\n")
+        command = [*zig(), "c++", *target(), "-O2", "-s", str(source), "-lws2_32", "-liphlpapi", "-o", str(program)]
+        places = {"ZIG_GLOBAL_CACHE_DIR": str(cache), "ZIG_LOCAL_CACHE_DIR": str(cache), "ZIG_VERBOSE_LINK": "1"}
+        for _ in range(4):  # each goes on where the last one stopped
+            try:
+                done = subprocess.run(command, capture_output=True, text=True, timeout=300, env={**os.environ, **places})
+                break
+            except subprocess.TimeoutExpired:
+                print("zig stopped: again", flush=True)
+        else:
+            sys.exit("zig does not get its libraries made")
+        line = next(text for text in done.stderr.splitlines() if text.startswith("lld-link"))
+        used = [Path(p) for p in re.findall(re.escape(str(cache)) + r"\S+\.(?:lib|obj)", line) if Path(p).stem != "a"]
+        LIBRARIES.mkdir(parents=True, exist_ok=True)
+        for path in used:
+            shutil.copy2(path, LIBRARIES)
+        (LIBRARIES / "order.txt").write_text("\n".join(p.name for p in used) + "\n")
+        print(f"{len(used)} libraries kept")
+
+
 def windows_resources(build: Path, objects: Path) -> Path:
     """The icon, from the player's disc, and the manifest."""
     script, result = objects / "windows.rc", objects / "windows.res"
@@ -83,7 +139,7 @@ def compile_game(build: Path, program: Path, progress: Progress, headless: bool 
     """build/gen holds the translation; program is what comes out."""
     generated, objects = build / "gen", build / "objects"
     objects.mkdir(parents=True, exist_ok=True)
-    include, link = sdl()
+    include, _ = sdl()
     folders = [*(RUNTIME / f for f in FOLDERS), ROOT / "third_party", generated]
     flags = [*target(), *FLAGS, *include, *(f"-I{f}" for f in folders)]
     sources = [*generated.glob("*.c"), *(ROOT / "third_party/cps2recomp").glob("*.cpp")]
@@ -102,18 +158,14 @@ def compile_game(build: Path, program: Path, progress: Progress, headless: bool 
             done += source.stat().st_size
             progress(0.95 * done / total, "Compiling")
     progress(0.96, "Putting it together")
-    if WINDOWS:
-        if not headless:
-            results.append(windows_resources(build, objects))
-        link += ["-lws2_32", "-liphlpapi"] + ([] if headless else ["-Wl,--subsystem,windows"])
-    elif not MAC:
-        link += ["-lm", "-lpthread", "-ldl", "-Wl,-rpath,$ORIGIN"]
-    else:
-        link += ["-Wl,-rpath,@loader_path"]
-    run([*zig(), "c++", *target(), "-O2", "-s", *map(str, results), *link, "-o", str(program)])
+    if WINDOWS and not headless:
+        results.append(windows_resources(build, objects))
+    put_together(results, program, headless)
 
 
 if __name__ == "__main__":
+    if "--libraries" in sys.argv:
+        sys.exit(keep_libraries())
     tests = "--headless" in sys.argv
     name = ("sj_headless" if tests else "SpaceJam") + "-zig" + (".exe" if WINDOWS else "")
     compile_game(ROOT / "build", ROOT / "build" / name, lambda part, what: print(f"{part:.2f} {what}"), tests)
