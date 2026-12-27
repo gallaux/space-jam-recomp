@@ -53,7 +53,7 @@ Nine filters, in F1 > Display or with F12. Two of them, up close:
 You need your own **Space Jam CD for DOS, as an `.iso` image**. If you have them too, the Saturn and PlayStation versions (USA, `.cue` and `.bin`) and
 *Looney Tunes B-Ball* (SNES, USA) make it better.
 
-Nothing has to be installed: the download brings its own compiler, and makes the game from your disc in a minute or two, the first time only.
+Nothing has to be installed: the download brings its own compiler, and makes the game from your disc in about a minute, the first time only.
 
 <a href="https://recomplauncher.com"><picture><source media="(prefers-color-scheme: dark)" srcset="https://recomplauncher.com/assets/press/launcher/badge-light.svg"><img alt="Get it on RecompLauncher" src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg" height="48"></picture></a>
 

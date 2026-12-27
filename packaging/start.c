@@ -13,6 +13,8 @@ int WINAPI wWinMain(HINSTANCE a, HINSTANCE b, PWSTR arguments, int show) {
     static wchar_t here[ROOM], python[ROOM], made[ROOM], command[2 * ROOM];
     STARTUPINFOW with = {sizeof with};
     PROCESS_INFORMATION child;
+    JOBOBJECT_EXTENDED_LIMIT_INFORMATION limits = {0};
+    HANDLE together = CreateJobObjectW(NULL, NULL);
     DWORD code = 1, flags;
     const int by_hand = !wcsstr(arguments, L"--prepare") && !wcsstr(arguments, L"--play");
     (void)a, (void)b, (void)show;
@@ -32,10 +34,15 @@ int WINAPI wWinMain(HINSTANCE a, HINSTANCE b, PWSTR arguments, int show) {
         with.hStdOutput = GetStdHandle(STD_OUTPUT_HANDLE);
         with.hStdError = GetStdHandle(STD_ERROR_HANDLE);
     }
-    if (!CreateProcessW(python, command, NULL, NULL, TRUE, flags, NULL, NULL, &with, &child)) {
+    /* who stops this program stops what it started too, compilers included */
+    limits.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+    SetInformationJobObject(together, JobObjectExtendedLimitInformation, &limits, sizeof limits);
+    if (!CreateProcessW(python, command, NULL, NULL, TRUE, flags | CREATE_SUSPENDED, NULL, NULL, &with, &child)) {
         MessageBoxW(NULL, L"Windows did not let it start.", L"Space Jam", MB_ICONERROR);
         return 2;
     }
+    AssignProcessToJobObject(together, child.hProcess);
+    ResumeThread(child.hThread);
     WaitForSingleObject(child.hProcess, INFINITE);
     GetExitCodeProcess(child.hProcess, &code);
     return (int)code;

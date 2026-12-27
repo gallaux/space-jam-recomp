@@ -10,6 +10,7 @@ import os
 import platform
 import re
 import shutil
+import struct
 import subprocess
 import sys
 import tempfile
@@ -124,14 +125,27 @@ def keep_libraries() -> None:
         print(f"{len(used)} libraries kept")
 
 
+def resource(kind: int, name: int, data: bytes) -> bytes:
+    ids = struct.pack("<4H", 0xFFFF, kind, 0xFFFF, name)
+    entry = struct.pack("<2I", len(data), 32) + ids + struct.pack("<I2H2I", 0, 0x1030 if data else 0, 0, 0, 0) + data
+    return entry + bytes(-len(entry) % 4)
+
+
 def windows_resources(build: Path, objects: Path) -> Path:
-    """The icon, from the player's disc, and the manifest."""
-    script, result = objects / "windows.rc", objects / "windows.res"
-    lines = [f'1 24 "{(RUNTIME / "app/spacejam.manifest").as_posix()}"']
+    """The icon, from the player's disc, and the manifest, as a .res file. (`zig rc` first builds itself, for half a minute.)"""
+    result = objects / "windows.res"
+    parts = [resource(0, 0, b""), resource(24, 1, (RUNTIME / "app/spacejam.manifest").read_bytes())]
     if (icon := build / "data/SJAM.ICO").exists():
-        lines.append(f'1 ICON "{icon.as_posix()}"')
-    script.write_text("\n".join(lines) + "\n", encoding="utf-8")
-    run([*zig(), "rc", "/:auto-includes", "none", "/c", "65001", str(script), str(result)])
+        data = icon.read_bytes()
+        count = struct.unpack_from("<H", data, 4)[0]
+        group = data[:6]
+        for number in range(count):
+            entry = data[6 + 16 * number :][:16]
+            size, place = struct.unpack_from("<2I", entry, 8)
+            parts.append(resource(3, number + 1, data[place : place + size]))
+            group += entry[:12] + struct.pack("<H", number + 1)
+        parts.append(resource(14, 1, group))
+    result.write_bytes(b"".join(parts))
     return result
 
 
