@@ -6,6 +6,12 @@
 #include <string.h>
 #include "video.h"
 
+#ifdef _WIN32
+#define APIENTRY_ __stdcall
+#else
+#define APIENTRY_
+#endif
+
 enum { W = 320, H = 240, SCALE = 2 };
 
 static uint32_t picture[W * H];
@@ -27,6 +33,7 @@ static double light(const uint32_t *px, const uint32_t *plain, int n, double *ch
 int main(int argc, char **argv) {
     SDL_Rect all = {0, 0, W * SCALE, H * SCALE};
     SDL_Window *window;
+    const unsigned char *(APIENTRY_ * name)(unsigned);
     uint32_t *plain;
     double before, unused;
     int i, w, h, bad = 0;
@@ -35,6 +42,8 @@ int main(int argc, char **argv) {
     if (SDL_Init(SDL_INIT_VIDEO)) return fprintf(stderr, "%s\n", SDL_GetError()), 2;
     window = SDL_CreateWindow("filters", 0, 0, all.w, all.h, SDL_WINDOW_OPENGL);
     if (!window || !video_open(window)) return fprintf(stderr, "no OpenGL 3.3: %s\n", SDL_GetError()), 2;
+    *(void **)&name = SDL_GL_GetProcAddress("glGetString");
+    printf("drawn by %s\n", (const char *)name(0x1F01));
     for (i = 0; i < W * H; i++)
         picture[i] = 0xff000000u | (i / 16 % 2 ? 0xe08030u : 0x3060c0u) ^ (i / W / 12 % 2 ? 0x204080u : 0);
     video_draw(picture, W, H, all, SCALE_SHARP, 0);

@@ -5,6 +5,7 @@ The translated game is replaced by empty functions (tools/stub.py)."""
 from __future__ import annotations
 
 import os
+import platform
 import re
 import subprocess
 import sys
@@ -40,6 +41,8 @@ def check_filters(folder: Path, python: Path) -> None:
     libraries = [f"-L{folder / 'toolchain/sdl2/lib'}", "-lSDL2", f"-Wl,-rpath,{'@loader_path' if MAC else '$ORIGIN'}"]
     subprocess.run([folder / "toolchain/zig/zig", "cc", "-O1", "-w", *include, *sources, *libraries, "-o", beside], check=True)
     names = re.findall(r'"([\w/.-]+\.slangp)"', (folder / "runtime/app/settings.c").read_text(encoding="utf-8"))
+    if MAC and platform.machine() == "x86_64":  # GitHub's have no graphics card: these two take a quarter of an hour
+        names = [n for n in names if "royale" not in n and "guest" not in n]
     presets = [beside.parent / "shaders" / name for name in names]
     screen = [] if MAC else ["xvfb-run", "-a", "-s", "-screen 0 1600x1200x24"]
     subprocess.run([*screen, beside, *presets], check=True, timeout=900)

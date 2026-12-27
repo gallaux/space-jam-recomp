@@ -91,6 +91,8 @@ jobs:
         if: runner.os == 'Linux' || matrix.system == 'macos-x64'
         run: sh packaging/filters.sh "$PWD/build/filters"
       - run: python packaging/release.py ${{ matrix.system }} "${{ github.ref_type == 'tag' && github.ref_name || 'v0.0.0' }}" build/release ${{ runner.os != 'Windows' && '--sdl build/sdl' || '' }} ${{ (runner.os == 'Linux' || matrix.system == 'macos-x64') && '--filters build/filters' || '' }}
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
       - name: Try it
         run: |
           mkdir "$RUNNER_TEMP/a player" && cd "$RUNNER_TEMP/a player"

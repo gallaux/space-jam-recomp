@@ -101,13 +101,13 @@ APPIMAGE_SHA = {
 }
 
 
-def download(url: str, sha256: str = "") -> bytes:
+def download(url: str, sha256: str = "", headers: dict[str, str] | None = None) -> bytes:
     CACHE.mkdir(parents=True, exist_ok=True)
     kept = CACHE / hashlib.sha256(url.encode()).hexdigest()
     if not kept.exists():
         for wait in (5, 20, 60, 0):  # servers can be busy
             try:
-                with urllib.request.urlopen(url, timeout=120) as answer:
+                with urllib.request.urlopen(urllib.request.Request(url, headers=headers or {}), timeout=120) as answer:
                     kept.write_bytes(answer.read())
                 break
             except OSError as problem:
@@ -120,6 +120,14 @@ def download(url: str, sha256: str = "") -> bytes:
         kept.unlink()
         sys.exit(f"{url} is not what it was")
     return data
+
+
+def github_file(repository: str, commit: str, path: str) -> bytes:
+    """With GitHub's token when there is one: raw.githubusercontent.com turns its own computers away when it is busy."""
+    if token := os.environ.get("GITHUB_TOKEN"):
+        headers = {"Authorization": f"Bearer {token}", "Accept": "application/vnd.github.raw+json"}
+        return download(f"https://api.github.com/repos/{repository}/contents/{path}?ref={commit}", headers=headers)
+    return download(f"https://raw.githubusercontent.com/{repository}/{commit}/{path}")
 
 
 def unpack(data: bytes, out: Path, inside: str = "") -> None:
@@ -186,7 +194,7 @@ def put_shaders(out: Path) -> None:
         if name in seen:
             continue
         seen.add(name)
-        data = download(f"https://raw.githubusercontent.com/libretro/slang-shaders/{SHADERS}/{name}")
+        data = github_file("libretro/slang-shaders", SHADERS, name)
         (out / name).parent.mkdir(parents=True, exist_ok=True)
         (out / name).write_bytes(data)
         if not name.endswith((".slangp", ".slang", ".h", ".inc", ".params")):
@@ -232,8 +240,8 @@ def put_filters(system: str, out: Path, built: Path | None) -> None:
     shutil.copy2(library, out / f"librashader{ending}")
     (out / "licenses").mkdir()
     for text in ("LICENSE.md", "LICENSE-GPL.md"):  # not in their zip
-        source = f"https://raw.githubusercontent.com/SnowflakePowered/librashader/librashader-v{LIBRASHADER}/{text}"
-        (out / "licenses" / text).write_bytes(download(source))
+        data = github_file("SnowflakePowered/librashader", f"librashader-v{LIBRASHADER}", text)
+        (out / "licenses" / text).write_bytes(data)
     shutil.rmtree(new)
     put_shaders(out / "shaders")
 
