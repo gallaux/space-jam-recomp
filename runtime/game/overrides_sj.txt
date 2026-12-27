@@ -67,3 +67,5 @@
 0x26a7c
 0x7482c
 0x6ad40
+0x16f78   # pause menu                    (pause_options.c)
+0x2e710   # a sound of the menus

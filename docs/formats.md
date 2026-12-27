@@ -19,7 +19,7 @@ The code that reads each one is named at the end of its section.
 
 **`SJ.DAT`** pictures one after another in IFF form (`FORM` ... `PBM `): `BMHD` (width, height, byte 10 = packed), `CMAP` (256 colours), `BODY`.
 Packed = ByteRun1: n < 128 copies n + 1 bytes, n > 128 repeats the next byte 257 - n times. Rows are not padded, even odd ones.
-Counted from 0: 32 is the ray gun, 35 to 70 small A-Z 0-9, 78 to 123 large `A-Z 0-9 ! % - = + : , . ? "`. (`app/menu_art.c`)
+Counted from 0: 32 is the ray gun, 35 to 70 small A-Z 0-9, 78 to 123 large `A-Z 0-9 ! % - = + : , . ? "`. (`picture/disc_pictures.c`)
 
 **`SMACK/NAME.CSF`** Smacker videos one after another; each is one set of small pictures.
 **`NAME.IDS`** says where they are, 24 bytes a set: flags, then up to 5 offsets into the CSF, `ffffffff` = none. Several = the same set in other

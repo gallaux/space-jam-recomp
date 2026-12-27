@@ -50,9 +50,8 @@ static int swallow;      /* until everything is let go of */
 static char note[200];   /* instead of the help */
 
 /* ------------------------------------------------------------------ what the rows say */
-static const char *const devices[] = {"Keyboard, player 1", "Keyboard, player 2", "Keyboard, player 3",
-                                      "Keyboard, player 4", "Controller 1",       "Controller 2",
-                                      "Controller 3",       "Controller 4"};
+static const char *const devices[] = {"Keyboard 1",   "Keyboard 2",   "Keyboard 3",   "Keyboard 4",
+                                      "Controller 1", "Controller 2", "Controller 3", "Controller 4"};
 static const char *const act_name[NACT] = {"Up",           "Right",        "Down",  "Left",
                                            "Pass / steal", "Shoot / jump", "Turbo", "Switch player"};
 static const char *const btn_name[NBTN] = {"Pass / steal", "Shoot / jump", "Turbo", "Switch player", "Pause"};
@@ -160,7 +159,7 @@ static void fill_main_page(void) {
         int page;
         const char *title, *help;
     } pages[] = {{P_GAME, "Match", "Players, minutes, difficulty, loading screen."},
-                 {P_DISPLAY, "Display", "Full screen, widescreen, old TV filters, upscaling."},
+                 {P_DISPLAY, "Display", "Full screen, widescreen, old TV filters."},
                  {P_LOOKS, "Looks", "Costumes, courts, ships, outlines, shadows."},
                  {P_VERSIONS, "Versions", "What comes from the PC, PlayStation or Saturn game."},
                  {P_SOUND, "Sound", "Volumes, announcer, menu music."},
@@ -200,8 +199,7 @@ static void fill_controls_page(void) {
 }
 
 static void fill(void) {
-    static const uint8_t display[] = {S_FULLSCREEN, S_WIDE,    S_FILTER, S_UPSCALE,
-                                      S_SHAPE,      S_SCALING, S_WHOLE,  S_VSYNC};
+    static const uint8_t display[] = {S_FULLSCREEN, S_WIDE, S_FILTER, S_SHAPE, S_SCALING, S_WHOLE, S_VSYNC};
     static const uint8_t looks[] = {S_COSTUMES, S_CHEAT + CHEAT_COURTS, S_SHIPS, S_OUTLINES, S_SHADOWS};
     static const uint8_t versions[] = {S_PICTURES, S_MUSIC, S_SPEECH, S_PADS, S_LETTERS};
     int i;
@@ -528,6 +526,7 @@ int menu_mouse(int what, float x, float y) {
 }
 
 /* ------------------------------------------------------------------ drawing */
+#define PIXEL  (BOARD_W / MENU_PIXELS)
 #define MIDDLE (BOARD_W / 2)
 #define LEFT   292 /* of the list */
 #define RIGHT  1056
@@ -548,9 +547,10 @@ static Layout lay_out(void) {
     if (l.shown > n_rows) l.shown = n_rows;
     l.step = room / (float)(l.shown < least ? least : l.shown);
     if (l.step > 62) l.step = 62;
-    l.size = !l.centred ? 21 : l.step * 0.64f < 30 ? l.step * 0.64f : 30;
-    l.help = (TextBlock){MIDDLE, 0, 740, 15, 26, 1, 3};
-    if (sample) l.help = (TextBlock){LEFT, 594, 450, 15, 26, 0, 4};
+    l.step = (float)((int)l.step / PIXEL * PIXEL);
+    l.size = l.centred ? 32 : 28; /* 8 or 7 pixels */
+    l.help = (TextBlock){MIDDLE, 0, 740, 18, 28, 1, 3};
+    if (sample) l.help = (TextBlock){LEFT, 594, 450, 18, 28, 0, 4};
     for (i = 0; i < n_rows; i++) {
         const int n = rows[i].help ? text_wrapped(&l.help, NULL, rows[i].help) : 0;
         if (n > lines) lines = n;
@@ -584,19 +584,18 @@ static void draw_value(const Row *r, float y, float size, const Ink *ink, int on
 }
 
 static void draw_row(Row *r, const Layout *l, float top, int on) {
-    const float size = l->size, y = top + l->step / 2 + size / 2, w = text_width(r->title, size);
+    const float value_w = r->value[0] ? text_width(r->value, l->size) + 66 : 0;
+    const int fits = l->centred || text_width(r->title, l->size) + value_w <= RIGHT - LEFT;
+    const float size = fits ? l->size : l->size - PIXEL, y = top + l->step / 2 + size / 2;
     const int pointed_at = on && on_button == NO_BUTTON;
     const Ink *ink = on ? &INK_LIT : &INK_DIM;
     r->area = (Area){LEFT - 70, top, RIGHT - LEFT + 80, l->step};
     if (l->centred) {
         text_middle(MIDDLE, y, size, ink, r->title);
-        if (pointed_at) paint_gun(MIDDLE - w / 2 - 58, y - size / 2 + 2, 76);
+        if (pointed_at) paint_gun(MIDDLE - text_width(r->title, size) / 2 - 58, y - size / 2 + 2, 76);
         return;
     }
-    {
-        const float room = RIGHT - LEFT - (r->value[0] ? text_width(r->value, size) + 90 : 0);
-        text(LEFT, y, w > room ? size * room / w : size, ink, r->title);
-    }
+    text(LEFT, y, size, ink, r->title);
     if (pointed_at) paint_gun(LEFT - 40, y - size / 2 + 1, 54);
     if (r->value[0]) draw_value(r, y, size, ink, on);
 }
@@ -631,8 +630,6 @@ static void draw_buttons(void) {
         const int on = i == under_mouse || i == on_button;
         text_middle(menu_button_x[i], MENU_BUTTON_Y + SIZE / 2, SIZE, on ? &INK_BUTTON_LIT : &INK_BUTTON_DIM,
                     words[i]);
-        if (i == on_button)
-            paint_gun(menu_button_x[i] - text_width_of(words[i], SIZE, 1) / 2 - 34, MENU_BUTTON_Y, 54);
     }
 }
 
@@ -655,12 +652,14 @@ void menu_draw(uint32_t *rgba, int w, int h) {
     }
     memcpy(game, rgba, n * sizeof *game);
     fill();
-    l = lay_out();
     paint_television();
-    paint_words_begin();
-    text_middle(MIDDLE, l.top - 18, 38, &INK_LIT, titles[page]);
-    draw_list(&l);
+    paint_words_begin(MENU_FINE_PIXELS);
+    l = lay_out();
     draw_help(&l);
+    paint_words_end();
+    paint_words_begin(MENU_PIXELS);
+    text_middle(MIDDLE, l.top - 18, 40, &INK_LIT, titles[page]);
+    draw_list(&l);
     draw_buttons();
     paint_words_end();
     if (page == P_DISPLAY) paint_sample(game, 760, 568, 250, 104);

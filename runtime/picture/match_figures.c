@@ -5,6 +5,7 @@
 #include "costumes.h"
 #include "match.h"
 #include "match_art.h"
+#include "pause_options.h"
 #include "recomp_sj.h"
 #include "sprites.h"
 
@@ -176,7 +177,9 @@ static void draw_moved(void (*as_the_game)(void)) {
     as_the_game();
 }
 
-void F_0002718c(void) { draw_moved(F_0002718c_orig); }
+void F_0002718c(void) {
+    if (!pause_draws_panel()) draw_moved(F_0002718c_orig);
+}
 
 void F_00026be8(void) { draw_moved(F_00026be8_orig); }
 

@@ -46,8 +46,7 @@ void host_apply(int s) {
 
     const int now = setting[s];
     switch (s) {
-    case S_FILTER:
-    case S_UPSCALE: screen_apply_filter(); break;
+    case S_FILTER: screen_apply_filter(); break;
     case S_FULLSCREEN:
         SDL_SetWindowFullscreen(window, now ? SDL_WINDOW_FULLSCREEN_DESKTOP : 0);
         SDL_ShowCursor(!now);

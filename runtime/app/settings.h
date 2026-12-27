@@ -17,7 +17,6 @@ enum {
     S_VOLUME,
     S_PADS,
     S_WIDE,
-    S_UPSCALE,
     S_LETTERS,
     S_SHADOWS,
     S_OUTLINES,
@@ -53,8 +52,7 @@ enum { BTN_PASS, BTN_SHOOT, BTN_TURBO, BTN_SWITCH, BTN_PAUSE, NBTN };
 extern int pad_bind[4][NBTN];
 void settings_load(const char *save_dir);
 void settings_save(void);
-const char *
-settings_shader(void); /* preset file under shaders/ for the filter or the upscaling chosen, NULL for none */
+const char *settings_shader(void); /* preset file under shaders/ for the filter chosen, NULL for none */
 int settings_filters(void);
 int settings_percent(void); /* volume */
 /* the host's side */

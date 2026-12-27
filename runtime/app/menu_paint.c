@@ -27,12 +27,10 @@ int paint_inside(const Area *a, float x, float y) {
     return U > 0 && u >= a->x && u < a->x + a->w && v >= a->y && v < a->y + a->h;
 }
 
-/* ------------------------------------------------------------------ the filter's glass
- * With a filter, what is written goes on a layer of its own first, and from there onto the picture as the filter
- * would show it: bent as its screen is, with its lines and dots (glass.c finds out how). Through the filter itself,
- * at 320 x 240, the small letters could not be read. */
+/* ------------------------------------------------------------------ the words' pixels
+ * What is written goes on a layer of large pixels first, those of the main menu. From there onto the picture; with a
+ * filter as that would show it: bent as its screen is, with its lines and dots (glass.c finds out how). */
 static const Glass *glass;
-static uint32_t *layer; /* NULL: straight onto the picture */
 
 void menu_glass(const Glass *g) { glass = g; }
 
@@ -44,20 +42,60 @@ void paint_through_glass(float *x, float *y) {
     *y += (float)from[1] / 16;
 }
 
-void paint_words_begin(void) {
-    static uint32_t *memory;
+static uint32_t cells[MENU_FINE_PIXELS * MENU_FINE_PIXELS * 3 / 4];
+
+static struct {
+    uint32_t *out;
+    int w, h;
+    float X0, Y0, U;
+} window; /* while the words are written: where they will go */
+
+void paint_words_begin(int across) {
+    window.out = out;
+    window.w = out_w;
+    window.h = out_h;
+    window.X0 = X0;
+    window.Y0 = Y0;
+    window.U = U;
+    out = cells;
+    out_w = across;
+    out_h = across * 3 / 4;
+    X0 = Y0 = 0;
+    U = (float)across / BOARD_W;
+    memset(cells, 0, (size_t)(out_w * out_h) * sizeof *cells);
+}
+
+/* Of the window, each pixel's cell: a layer as large as it is. NULL: no memory. */
+static uint32_t *enlarge(int across, int down, int left, int top, int w, int h) {
+    static uint32_t *layer;
     static size_t room;
     const size_t n = (size_t)out_w * (size_t)out_h;
-    layer = NULL;
-    if (!glass || glass->W != out_w || glass->H != out_h) return;
+    int x, y;
     if (room < n) {
-        free(memory);
-        memory = malloc(n * sizeof *memory);
-        room = memory ? n : 0;
+        free(layer);
+        layer = malloc(n * sizeof *layer);
+        room = layer ? n : 0;
     }
-    if (!memory) return;
-    memset(memory, 0, n * sizeof *memory);
-    layer = memory;
+    if (!layer) return NULL;
+    memset(layer, 0, n * sizeof *layer);
+    for (y = top < 0 ? 0 : top; y < top + h && y < out_h; y++)
+        for (x = left < 0 ? 0 : left; x < left + w && x < out_w; x++)
+            layer[(size_t)y * (size_t)out_w + (size_t)x] =
+                cells[(y - top) * down / h * across + (x - left) * across / w];
+    return layer;
+}
+
+static void put_on_picture(const uint32_t *words) {
+    int i, k;
+    for (i = 0; i < out_w * out_h; i++) {
+        const uint32_t c = words[i], was = out[i], rest = 255 - (c >> 24);
+        if (!c) continue;
+        out[i] = 0xff000000u;
+        for (k = 0; k < 24; k += 8) {
+            const uint32_t v = (was >> k & 255) * rest / 255 + (c >> k & 255);
+            out[i] |= (v > 255 ? 255 : v) << k;
+        }
+    }
 }
 
 /* Four pixels of the layer around X, Y (in 1/16), by how near they are: times 256. */
@@ -79,12 +117,9 @@ static int is_empty(const uint32_t *from, int left, int right, int Y) {
     return !(p[left] | p[right] | q[left] | q[right]);
 }
 
-void paint_words_end(void) {
-    const uint32_t *words = layer;
-    int x, y, k, soft;
-    if (!words) return;
-    layer = NULL;
-    soft = glass->w * 16 / glass->lines_w / 5; /* a little softer sideways */
+static void put_through_glass(const uint32_t *words) {
+    const int soft = glass->w * 16 / glass->lines_w / 5; /* a little softer sideways */
+    int x, y, k;
     for (y = glass->y < 0 ? 0 : glass->y; y < glass->y + glass->h && y < out_h; y++)
         for (x = glass->x < 0 ? 0 : glass->x; x < glass->x + glass->w && x < out_w; x++) {
             const size_t at = (size_t)y * (size_t)out_w + (size_t)x;
@@ -104,11 +139,28 @@ void paint_words_end(void) {
         }
 }
 
+void paint_words_end(void) {
+    const int across = out_w, down = out_h;
+    const uint32_t *words;
+    out = window.out;
+    out_w = window.w;
+    out_h = window.h;
+    X0 = window.X0;
+    Y0 = window.Y0;
+    U = window.U;
+    words = enlarge(across, down, (int)X0, (int)Y0, (int)(BOARD_W * U + 0.5f), (int)(BOARD_H * U + 0.5f));
+    if (!words) return;
+    if (glass && glass->W == out_w && glass->H == out_h)
+        put_through_glass(words);
+    else
+        put_on_picture(words);
+}
+
 static void blend(int x, int y, const float *rgb, float opacity) {
     uint32_t *o, was;
     if (x < 0 || y < 0 || x >= out_w || y >= out_h || opacity <= 0) return;
     if (opacity > 1) opacity = 1;
-    o = (layer ? layer : out) + y * out_w + x;
+    o = out + y * out_w + x;
     was = *o;
 #define MIXED(shift, c) ((uint32_t)((float)(was >> (shift) & 255) * (1 - opacity) + (c) * opacity + 0.5f) << (shift))
     *o = MIXED(24, 255) | MIXED(16, rgb[2]) | MIXED(8, rgb[1]) | MIXED(0, rgb[0]);
@@ -116,7 +168,7 @@ static void blend(int x, int y, const float *rgb, float opacity) {
 }
 
 /* ------------------------------------------------------------------ words */
-#define SPACE 0.4f /* of a capital's height */
+#define SPACE 0.5f /* of a capital's height */
 
 const Ink INK_LIT = {{255, 199, 0}, {255, 247, 154}, {247, 146, 0}, 0},
           INK_DIM = {{158, 125, 16}, {178, 146, 52}, {142, 101, 12}, 0},
@@ -124,14 +176,17 @@ const Ink INK_LIT = {{255, 199, 0}, {255, 247, 154}, {247, 146, 0}, 0},
           INK_BUTTON_LIT = {{255, 199, 0}, {255, 247, 154}, {247, 121, 0}, 1},
           INK_BUTTON_DIM = {{174, 121, 16}, {178, 146, 52}, {154, 81, 20}, 1};
 
-static float glyph_width(const Glyph *g) { return g ? g->w : SPACE; }
+static float whole_pixels(float units) { return floorf(units * U + 0.5f) / U; }
+
+/* To the next letter. */
+static float glyph_width(const Glyph *g, float size) { return whole_pixels((g ? g->w : SPACE) * size); }
 
 float text_width(const char *s, float size) { return text_width_of(s, size, 0); }
 
 float text_width_of(const char *s, float size, int small) {
     float w = 0;
-    for (; *s; s++) w += glyph_width(menu_glyph(*s, small));
-    return w * size;
+    for (; *s; s++) w += glyph_width(menu_glyph(*s, small), size);
+    return w;
 }
 
 typedef struct {
@@ -168,11 +223,14 @@ static void paint_glyph(const Glyph *g, float left, float foot, float size, cons
         }
 }
 
+/* Every letter begins at a whole pixel, and stands on one: the same ones always look the same. */
 void text(float x, float y, float size, const Ink *ink, const char *s) {
+    x = whole_pixels(x);
+    y = whole_pixels(y);
     for (; *s; s++) {
         const Glyph *g = menu_glyph(*s, ink->small);
         if (g) paint_glyph(g, X0 + x * U, Y0 + y * U, size * U, ink);
-        x += glyph_width(g) * size;
+        x += glyph_width(g, size);
     }
 }
 
@@ -418,9 +476,9 @@ void menu_say(uint32_t *rgba, int w, int h, const char *s) {
     static const float back[3] = {24, 8, 40};
     float width;
     paint_on(rgba, w, h);
-    width = text_width(s, 24);
-    paint_words_begin();
+    width = text_width(s, 28);
+    paint_words_begin(MENU_PIXELS);
     paint_box(BOARD_W / 2 - width / 2 - 22, 44, width + 44, 50, back, 0.8f);
-    text_middle(BOARD_W / 2, 81, 24, &INK_LIT, s);
+    text_middle(BOARD_W / 2, 84, 28, &INK_LIT, s);
     paint_words_end();
 }

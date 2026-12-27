@@ -12,7 +12,7 @@
 | `runtime/` | |
 |---|---|
 | `machine/` | what stands in for the PC: processor, DOS, hardware, the game's own tasks, a clock that counts frames |
-| `game/` | game functions replaced by hand (`overrides.c`, `overrides_sj.txt`), controls, mini-games, rewinding (`snap.c`) |
+| `game/` | game functions replaced by hand (`overrides.c`, `overrides_sj.txt`), controls, mini-games, Options in the pause menu, rewinding (`snap.c`) |
 | `picture/` | what is changed on the way to the screen |
 | `sound/` | mixing, the consoles' music and commentary |
 | `online/` | online play (`net.cpp`), its screens |

@@ -283,8 +283,8 @@ int menu_run_if_wanted(void) {
     if (!net_on() && !input_at_main_menu()) audio_pause(1);
     show_cursor(1);
     menu_open();
-    if (script)
-        run_script(script);
+    if (script_frames)
+        run_script(script ? script : "B"); /* opened by the game: one picture */
     else
         run_menu();
     menu_close();

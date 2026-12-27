@@ -491,31 +491,36 @@ void F_0004af3c(void) {
     RET(0);
 } /* never reached: see below */
 
+/* Somebody has chosen "Options", on the main menu or while the game is paused. Online it opens where they are. */
+void options_chosen(void) {
+    enum { MENU_BUTTONS = 0x70, SHOOT = 0x1000000 };
+
+    const Cpu keep = cpu;
+    const uint32_t back = last_ret;
+    int device, who = 0;
+    for (device = 1; device <= 7 && !who; device++) {
+        if (device == 5) continue;
+        R(0) = (uint32_t)device;
+        FN(F_000187b6, 0x229c4);
+        if (R(0) & (device <= 4 && !input_can_pause() ? 0x40u : MENU_BUTTONS | SHOOT)) who = device;
+    }
+    cpu = keep;
+    last_ret = back;
+    if (!sound_quiet && (!net_on() || (who && net_player_here(who - 1)))) options_wanted = 1;
+}
+
 /* int main_menu_input(short *at): 1 = chosen. The fourth, once Network Play, opens our menu, and the main
  * menu stays. */
 int main_menu_point = -1, main_menu_at; /* the button the mouse has just gone to; the one lit. Never online:
                                            the others do not see the mouse */
 
 void F_0001d53c(void) {
-    uint32_t at = R(0), v, back;
-    int d, who = 0;
-    Cpu keep;
+    uint32_t at = R(0);
     if (main_menu_point >= 0 && !net_on()) WR16(at, main_menu_point);
     main_menu_point = -1;
     F_0001d53c_orig();
     main_menu_at = (int16_t)RD16(at);
     if ((int16_t)R(0) != 1 || RD16(at) != 3 || RD32(G(0x13888cu))) return;
-    keep = cpu;
-    back = last_ret;
-    for (d = 1; d <= 7 && !who; d++)
-        if (d != 5) {
-            R(0) = (uint32_t)d;
-            FN(F_000187b6, 0x229c4);
-            v = R(0);
-            if (v & (d <= 4 ? 0x40u : 0x70u)) who = d;
-        }
-    cpu = keep;
-    last_ret = back;
+    options_chosen();
     R(0) = 0;
-    if (!sound_quiet && (!net_on() || (who && net_player_here(who - 1)))) options_wanted = 1;
 }

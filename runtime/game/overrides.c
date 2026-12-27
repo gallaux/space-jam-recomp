@@ -4,6 +4,7 @@
 #include "cpu.h"
 #include "rt.h"
 #include "input.h"
+#include "pause_options.h"
 #include "sound.h"
 #include "costumes.h"
 #include "net.h"
@@ -77,6 +78,7 @@ void overrides_init(void) {
     snap_region(&movie_smk, sizeof movie_smk);
     snap_region(&any_pad, sizeof any_pad);
     snap_region(pad_picture, sizeof pad_picture);
+    pause_options_init();
 }
 
 void F_000189f4(void) {

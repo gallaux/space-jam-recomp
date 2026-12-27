@@ -30,8 +30,11 @@ void paint_through_glass(float *x, float *y);      /* a place of the window, as 
 
 void paint_television(void);
 
-/* What is written goes through the filter's glass, if there is one, when it is all there. */
-void paint_words_begin(void);
+/* What is written between these is in large pixels: so many from left to right on the television. It appears when it
+ * is all there, through the filter's glass if there is one. */
+#define MENU_PIXELS      320 /* as the main menu */
+#define MENU_FINE_PIXELS 640 /* for small letters */
+void paint_words_begin(int across);
 void paint_words_end(void);
 
 /* ------------------------------------------------------------------ words

@@ -13,7 +13,7 @@ The Mac code compiles but has never been run on a Mac.
 - **1 to 4 players**, any split of teams, on one computer, a home network or the internet. Online play uses rollback, so a slow
   connection does not make your player slow.
 - **Widescreen** matches that really show more of the court.
-- Optional smooth upscaling (xBRZ, ScaleFX), or the look of an old TV (RetroArch's CRT filters).
+- The look of an old TV, if you like (RetroArch's CRT filters).
 - **The best of three discs.** Only the DOS one is needed; the others are used automatically if you have them. [What comes from where, and why](docs/versions.md)
 - **Costumes**: seven players as they were in *Looney Tunes B-Ball* (SNES), if you have that game too.
 - **Settings in the game's own style** (F1): keys and controller buttons, display, sound.
@@ -22,7 +22,7 @@ The Mac code compiles but has never been run on a Mac.
 - 60 pictures a second. The game's own animations keep their original speed.
 
 ![The same moment in the original and here](docs/images/before-after.jpg)
-*Left: DOS, 1996. Right: here, without upscaling. The mark under a player fills up when they have the ball.*
+*Left: DOS, 1996. Right: here. The mark under a player fills up when they have the ball.*
 
 | Settings | A hidden court |
 |---|---|
@@ -41,7 +41,7 @@ You need Python 3 with `capstone` (`pip install capstone`), and:
 
 Only the DOS disc is required. A folder is searched for all of them. To add another disc later, run it again with just that one. The result is `build/SpaceJam` (`.exe` on Windows).
 
-Optional, for upscaling and CRT filters: [librashader](https://github.com/SnowflakePowered/librashader) 0.12 and RetroArch's
+Optional, for the CRT filters: [librashader](https://github.com/SnowflakePowered/librashader) 0.12 and RetroArch's
 [slang-shaders](https://github.com/libretro/slang-shaders). Put the library and `shaders/` in `deps/librashader/` before building.
 
 ## Play
@@ -79,6 +79,10 @@ Main menu > **Online Play**. Two to four people on two to four computers, one or
 
 F1 > Looks > B-Ball costumes. Bugs, Daffy, Elmer, Wile E. Coyote, Taz, Sam and Sylvester then play their matches as they were in
 *Looney Tunes B-Ball* (USA version needed). Looks only: they play the same. The sounds of props they don't have there, such as Wile E.'s springs, are left out.
+
+## Added to the original
+
+- The pause menu has an Options line, which opens the same settings as F1.
 
 ## Fixed in the original
 

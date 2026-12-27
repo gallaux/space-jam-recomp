@@ -245,8 +245,8 @@ int pause_take_pointer(const Pause *p, const uint8_t *screen, uint8_t *px, uint8
     piece.right += 2;
     piece.top = piece.top < 3 ? 0 : piece.top - 3;
     piece.bottom = piece.bottom > SCREEN_H - 4 ? SCREEN_H - 1 : piece.bottom + 3;
-    empty = p->top + 37;
-    if (empty >= piece.top && empty <= piece.bottom) empty = p->top + 73;
+    empty = p->top + 29; /* between two lines of the menu */
+    if (empty >= piece.top && empty <= piece.bottom) empty = p->top + 78;
     remember_words(p, screen, piece.top, piece.bottom);
     for (y = piece.top; y <= piece.bottom; y++)
         for (x = piece.left; x <= piece.right; x++) {

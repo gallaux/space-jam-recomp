@@ -18,7 +18,7 @@ enum { SHAPE_TV, SHAPE_SQUARE, SHAPE_STRETCH }; /* setting[S_SHAPE] */
 static int has_gl;
 static SDL_Renderer *renderer; /* without OpenGL */
 static SDL_Texture *texture;
-static int filtered; /* a filter or an upscaler draws the picture */
+static int filtered; /* a filter draws the picture */
 
 /* The last picture: 200 lines, or ENH_H; TITLE_W pixels wide, or WIDE_W in a wide match. */
 static uint32_t picture[ENH_W * ENH_H];
@@ -221,8 +221,8 @@ void screen_present(const char *text) {
 /* Its television goes through the same filter as the main menu. It stands still, so once is enough. */
 static const uint32_t *television(const uint32_t *board, SDL_Rect where, int w, int h) {
     static uint32_t *shown;
-    static int key[6];
-    const int now[6] = {w, h, setting[S_FILTER], setting[S_UPSCALE], setting[S_SCALING], 1 + filtered};
+    static int key[5];
+    const int now[5] = {w, h, setting[S_FILTER], setting[S_SCALING], 1 + filtered};
     const size_t size = (size_t)w * (size_t)h * 4;
     int i;
     if (!memcmp(key, now, sizeof key)) return shown;
@@ -264,7 +264,7 @@ void screen_apply_filter(void) {
     if (!why_not) return;
     menu_note(why_not);
     video_filter(NULL);
-    setting[setting[S_FILTER] ? S_FILTER : S_UPSCALE] = 0;
+    setting[S_FILTER] = 0;
 }
 
 void screen_shot(const uint32_t *rgba, int w, int h, const char *name) {

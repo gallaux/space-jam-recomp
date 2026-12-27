@@ -14,23 +14,24 @@
     G_(void, BindTexture, (unsigned, unsigned))                                                                      \
     G_(void, TexParameteri, (unsigned, unsigned, int))                                                               \
     G_(void, TexImage2D, (unsigned, int, int, int, int, int, unsigned, unsigned, const void *))                      \
-    G_(void, PixelStorei, (unsigned, int)) G_(void, TexSubImage2D,                                                   \
-                                              (unsigned, int, int, int, int, int, unsigned, unsigned, const void *)) \
-        G_(void, ActiveTexture, (unsigned)) G_(void, BindFramebuffer, (unsigned, unsigned))                          \
-            G_(void, ClearColor, (float, float, float, float)) G_(void, Clear, (unsigned))                           \
-                G_(void, Disable, (unsigned)) G_(void, ReadPixels, (int, int, int, int, unsigned, unsigned, void *)) \
-                    G_(void, Viewport, (int, int, int, int)) G_(unsigned, CreateShader, (unsigned))                  \
-                        G_(void, ShaderSource, (unsigned, int, const char *const *, const int *))                    \
-                            G_(void, CompileShader, (unsigned)) G_(void, GetShaderiv, (unsigned, unsigned, int *))   \
-                                G_(unsigned, CreateProgram, (void)) G_(void, AttachShader, (unsigned, unsigned))     \
-                                    G_(void, LinkProgram, (unsigned)) G_(void, UseProgram, (unsigned))               \
-                                        G_(int, GetUniformLocation, (unsigned, const char *))                        \
-                                            G_(void, Uniform4f, (int, float, float, float, float))                   \
-                                                G_(void, Uniform1i, (int, int))                                      \
-                                                    G_(void, GenVertexArrays, (int, unsigned *))                     \
-                                                        G_(void, BindVertexArray, (unsigned))                        \
-                                                            G_(void, DrawArrays, (unsigned, int, int))               \
-                                                                G_(void, BindSampler, (unsigned, unsigned))
+    G_(void, PixelStorei, (unsigned, int))                                                                           \
+    G_(void, TexSubImage2D, (unsigned, int, int, int, int, int, unsigned, unsigned, const void *))                   \
+    G_(void, ActiveTexture, (unsigned))                                                                              \
+    G_(void, BindFramebuffer, (unsigned, unsigned))                                                                  \
+    G_(void, ClearColor, (float, float, float, float))                                                               \
+    G_(void, Clear, (unsigned)) G_(void, Disable, (unsigned))                                                        \
+        G_(void, ReadPixels, (int, int, int, int, unsigned, unsigned, void *))                                       \
+            G_(void, Viewport, (int, int, int, int)) G_(unsigned, CreateShader, (unsigned))                          \
+                G_(void, ShaderSource, (unsigned, int, const char *const *, const int *))                            \
+                    G_(void, CompileShader, (unsigned)) G_(void, GetShaderiv, (unsigned, unsigned, int *))           \
+                        G_(unsigned, CreateProgram, (void)) G_(void, AttachShader, (unsigned, unsigned))             \
+                            G_(void, LinkProgram, (unsigned)) G_(void, UseProgram, (unsigned))                       \
+                                G_(int, GetUniformLocation, (unsigned, const char *))                                \
+                                    G_(void, Uniform4f, (int, float, float, float, float))                           \
+                                        G_(void, Uniform1i, (int, int)) G_(void, GenVertexArrays, (int, unsigned *)) \
+                                            G_(void, BindVertexArray, (unsigned))                                    \
+                                                G_(void, DrawArrays, (unsigned, int, int))                           \
+                                                    G_(void, BindSampler, (unsigned, unsigned))
 #define G_(r, n, a) static r(GLAPI_ *gl##n) a;
 GL_LIST
 #undef G_

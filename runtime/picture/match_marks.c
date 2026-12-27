@@ -7,6 +7,7 @@
 #include "input.h"
 #include "match.h"
 #include "match_art.h"
+#include "pause_options.h"
 #include "recomp_sj.h"
 #include "sprites.h"
 
@@ -163,6 +164,7 @@ void F_00026918(void) { /* EAX a picture; EDX, EBX where */
     const uint32_t e = R(0), from = RD32(R(4)) - G(0);
     const int x = (int32_t)R(2), y = (int32_t)R(3), wanted = !drawing.on && enhance_use[USE_PICTURES];
     int i;
+    pause_moves_pointer();
     if (wanted && from == GUN) memcpy(was, M + TARGET, sizeof was);
     F_00026918_orig();
     if (wanted) art_front(e, x, y, from);
