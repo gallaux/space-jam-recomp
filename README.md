@@ -120,6 +120,7 @@ matches. Looks only: they play the same. The sounds of props they don't have the
 - Marvin turns to where the ball is, and has a shadow.
 - From the tournament's second game on, only the space bar left the player selection. Now the confirm button does too.
 - The mark under each player now has the colour of their controller on Select Team.
+- Skipping a film with a controller, or with Enter, no longer presses Play Game as well.
 
 ## How it works
 

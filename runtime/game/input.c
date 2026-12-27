@@ -46,8 +46,13 @@ void pads_start(void) {
 
 int pads_keyed(void) { return keyed; }
 
+static uint32_t forgotten[NPADS]; /* held since before, and not to count until let go */
+
+void pads_forget_held(void) { memcpy(forgotten, prev.pad, sizeof forgotten); }
+
 uint32_t pads_read(int device) {
-    return device >= 1 && device <= NPADS && present >> (device - 1) & 1 ? prev.pad[device - 1] : 0;
+    const int i = device - 1;
+    return i >= 0 && i < NPADS && present >> i & 1 ? prev.pad[i] & ~forgotten[i] : 0;
 }
 
 /* keyboard bytes waiting for the game's interrupt handler */
@@ -64,6 +69,7 @@ void input_init(void) {
     input_raw_init();
     snap_region(&prev, sizeof prev);
     snap_region(&present, sizeof present);
+    snap_region(forgotten, sizeof forgotten);
     snap_region(&keyed, sizeof keyed);
     snap_region(&menu_age, sizeof menu_age);
     snap_region(&back_age, sizeof back_age);
@@ -112,6 +118,7 @@ void input_frame(const InputFrame *f) {
         put((uint8_t)((k & 0x7f) | (now ? 0 : 0x80)));
     }
     prev = *f;
+    for (k = 0; k < NPADS; k++) forgotten[k] &= f->pad[k];
     /* Pads come and go only in videos, the main menu and the options: team and player selection count them
      * once, and a pad that drops out of a match keeps its player for when it is back. */
     if (menu_age < 1000) menu_age++;

@@ -55,6 +55,7 @@ void F_0001bfec(void) {
     film_starts(movie_playing);
     F_0001bfec_orig();
     film_ends();
+    pads_forget_held();
     if (rt_cfg.verbose) fprintf(stderr, "[movie] %d ended\n", movie_playing);
     movie_playing = -1;
 }
@@ -249,6 +250,20 @@ void F_0002d47c(void) {
                 pad_picture[i].colour = 1 + (n + 1) % 4;
                 break;
             }
+}
+
+/* Select Team moves a device: EAX what it presses, EDX its team, EBX its animation, ECX its place. Before a
+ * tournament the game puts the first controller on the Tune Squad by itself. With keyboards alone that would be
+ * player 3 or 4, who stand on a controller's place: player 1 it is. */
+void F_0007b0dc(void) {
+    const uint32_t caller = R(4) + 4;
+    const int people = (int)(RD32(G(0x138d44u)) >> 1 & 15);
+    if (RD32(R(4)) == G(0x7bc1du) && people && !(people & ~pads_keyed())) {
+        R(2) = RD32(caller + 0x100);
+        R(3) = caller + 0xbc;
+        R(1) = caller + 0x28;
+    }
+    F_0007b0dc_orig();
 }
 
 /* Player selection, one look at the controls of device EAX. From the tournament's second game on, with

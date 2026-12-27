@@ -88,10 +88,20 @@
   "sound": "a1c4f365",
   "pictures": "0773dc71"
  },
+ "tournament, controller alone": {
+  "game": "b28b28d1",
+  "sound": "484f7be9",
+  "pictures": "be9eb80d"
+ },
  "tournament, improved": {
   "game": "fe68d073",
   "sound": "aa8d4431",
   "pictures": "39a5d0a6"
+ },
+ "tournament, keyboards alone": {
+  "game": "7b76ca58",
+  "sound": "0b04a42d",
+  "pictures": "1e4262a5"
  },
  "widescreen without the other discs": {
   "game": "a692a338",

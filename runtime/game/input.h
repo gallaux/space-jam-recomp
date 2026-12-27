@@ -34,6 +34,7 @@ void movie_debug(void); /* overrides.c: number of the video on screen, or -1 */
 void input_menu_polled(void);
 void pads_start(void);
 uint32_t pads_read(int device);
+void pads_forget_held(void);   /* the button that skipped a video must not press Play Game too */
 int pads_keyed(void);          /* mask: pads that stand for keyboard players 3 (the last pad) and 4 */
 int player_number(int device); /* 0 to 3: controllers first, then the keyboard players; devices as in read_device */
 void input_frame(const InputFrame *f); /* apply this frame's keys */

@@ -96,6 +96,16 @@ SCENARIOS = {
     "tournament, improved": Scenario(
         12000, TO_TOURNAMENT + press(ENTER, *range(2400, 12000, 200)), [*BEST, "--win"], 60, "tournament"
     ),
+    # nobody but player 1, who only ever confirms: to the first game of a tournament
+    "tournament, keyboards alone": Scenario(
+        3800, ["pads:c", "keyed:c", *TO_TOURNAMENT, *press(ENTER, *range(2300, 3400, 120))], BEST, 20
+    ),
+    "tournament, controller alone": Scenario(
+        3800,
+        ["pads:1"] + pad(1, PAD_A, 1100, 2000, *range(2300, 3400, 120)) + pad(1, PAD_RIGHT, 1900, 1940),
+        BEST,
+        20,
+    ),
     "tournament film": Scenario(
         5150, TO_TOURNAMENT + press(ENTER, *range(2300, 3100, 120)), [*BEST, "--film", "--rewind", "12"], 20
     ),
