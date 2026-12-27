@@ -452,6 +452,12 @@ void Receive() {
             }
             break;
         case kStart:
+            // (its welcome may have been lost on the way, and it sends no more of them)
+            if (!opt.hosting && !on && links.empty() && hostKnown && from == hostAddress) {
+                link = &links.emplace_back();
+                link->address = from;
+                link->lastHeard = NowMs();
+            }
             if (!opt.hosting && !on && link) {
                 machines = static_cast<int>(in.U8());
                 local = static_cast<int>(in.U8());
