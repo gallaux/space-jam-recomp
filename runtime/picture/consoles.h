@@ -37,6 +37,7 @@ uint32_t sample_random(void); /* always the same sequence */
 /* The parts of enhance.c. Each says 1 if it filled out (ENH_W x ENH_H). They are asked in turn. */
 void backgrounds_init(const char *data_dir);
 int background_picture(uint32_t *out, const uint8_t *screen);
+int pause_picture(uint32_t *out, const uint8_t *screen); /* pause_menu.c: a mini-game's */
 int title_card_picture(uint32_t *out, const uint8_t *screen);
 int video_picture(uint32_t *out, const uint8_t *screen);
 void loading_init(void);

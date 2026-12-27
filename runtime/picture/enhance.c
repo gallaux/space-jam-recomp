@@ -56,7 +56,7 @@ int enhance_picture(uint32_t *out) {
     const int pictures = enhance_use[USE_PICTURES], in_colours = vga_mode == 0x13 && movie_playing < 0;
     const Canvas canvas = {out, ENH_W, ENH_PER_DOS_LINE, screen, palette_now};
     int done, small, letters, locker, ships, pads;
-    if (ready && in_colours && main_menu_picture(out)) return 1;
+    if (ready && in_colours && (main_menu_picture(out) || pause_picture(out, screen))) return 1;
     done = picture_with_controllers(out, screen);
     if (!ready || !in_colours) return done;
 

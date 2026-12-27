@@ -7,6 +7,7 @@
 #include "enhance.h"
 #include "match.h"
 #include "match_art.h"
+#include "pause_options.h"
 #include "sprites.h"
 
 static int is_yellow(uint8_t c) { /* the menu's pointer */
@@ -185,17 +186,11 @@ static int find_pointer(const Pause *p, const uint8_t *screen, Piece *best) {
     return best->n >= 150;
 }
 
-static int put_gun_at(const Piece *p, const uint8_t *screen) {
+/* The end of the barrel, in the PlayStation's picture. 0: it is empty. */
+static int find_tip(int *right) {
     const Sprite *s = &gun.s;
     int sum = 0, n = 0, x, y;
-    for (y = p->top; y <= p->bottom; y++)
-        for (x = p->right - 2; x <= p->right; x++)
-            if (is_yellow(screen[y * SCREEN_W + x])) {
-                sum += y;
-                n++;
-            }
-    gun.y = (sum + n / 2) / n;
-    for (sum = n = 0, x = s->w - 1; x >= 0 && !n; x--)
+    for (x = s->w - 1; x >= 0 && !n; x--)
         for (y = 0; y < s->h; y++)
             if (s->px[y * s->w + x]) {
                 sum += y;
@@ -203,7 +198,21 @@ static int put_gun_at(const Piece *p, const uint8_t *screen) {
             }
     if (!n) return 0;
     gun.tip = sum / n;
-    gun.left = p->right - (x + 1) - 8;
+    *right = x + 1;
+    return 1;
+}
+
+static int put_gun_at(const Piece *p, const uint8_t *screen) {
+    int sum = 0, n = 0, x, y, right;
+    for (y = p->top; y <= p->bottom; y++)
+        for (x = p->right - 2; x <= p->right; x++)
+            if (is_yellow(screen[y * SCREEN_W + x])) {
+                sum += y;
+                n++;
+            }
+    gun.y = (sum + n / 2) / n;
+    if (!find_tip(&right)) return 0;
+    gun.left = p->right - right - 8;
     return 1;
 }
 
@@ -326,4 +335,66 @@ void pause_paint_panel(const Pause *p, uint32_t *out) {
             uint32_t *o = out + y * drawing.w + x + (drawing.w - SCREEN_W) / 2;
             if (ON_SCREEN(x, y)) *o = purple(*o, inside);
         }
+}
+
+/* ------------------------------------------------------------------ in a mini-game */
+static int is_panel(const PauseDrawn *d, int x, int y) {
+    return x >= d->x && x < d->x + PANEL_W && y >= d->y && y < d->y + PANEL_H;
+}
+
+/* What the pointer is over. */
+static uint8_t below_gun(const PauseDrawn *d, int x, int y) {
+    return is_panel(d, x, y) ? d->panel[(y - d->y) * PANEL_W + x - d->x] : d->behind[y * SCREEN_W + x];
+}
+
+static int is_gun(const PauseDrawn *d, const uint8_t *screen, int x, int y) {
+    return x >= d->gun_x && x < d->gun_x + d->gun_w && y >= d->gun_y && y < d->gun_y + d->gun_h && ON_SCREEN(x, y) &&
+           screen[y * SCREEN_W + x] != below_gun(d, x, y);
+}
+
+static int is_on_screen(const PauseDrawn *d, const uint8_t *screen) {
+    int i, same = 0;
+    for (i = 0; i < PANEL_W * PANEL_H; i++)
+        same += screen[(d->y + i / PANEL_W) * SCREEN_W + d->x + i % PANEL_W] == d->panel[i];
+    return same > PANEL_W * PANEL_H * 8 / 10; /* the pointer is over some of it */
+}
+
+static void put_console_gun(uint32_t *out, const PauseDrawn *d, const uint8_t *screen) {
+    int top = 0, low = -1, end, right, x, y, row, middle;
+    for (end = d->gun_x + d->gun_w - 1; end >= d->gun_x && low < 0; end--) /* of the DOS version's barrel */
+        for (y = d->gun_y; y < d->gun_y + d->gun_h; y++)
+            if (is_gun(d, screen, end, y)) {
+                if (low < 0) top = y;
+                low = y;
+            }
+    if (low < 0) return;
+    if (!find_tip(&right)) return;
+    middle = (top + low + 1) * ENH_PER_DOS_LINE / 2;
+    for (y = 0; y < gun.s.h; y++)
+        for (x = 0; x < gun.s.w; x++) {
+            const int c = gun.s.px[y * gun.s.w + x], X = end + 1 - right - 8 + x;
+            const int Y = middle + (y - gun.tip) * ENH_PER_CONSOLE_LINE - ENH_PER_CONSOLE_LINE / 2;
+            for (row = Y; c && row < Y + ENH_PER_CONSOLE_LINE; row++)
+                if (X >= 0 && X < ENH_W && row >= 0 && row < ENH_H)
+                    out[row * ENH_W + X] = canvas_colour(gun.s.palette, c);
+        }
+}
+
+int pause_picture(uint32_t *out, const uint8_t *screen) {
+    const PauseDrawn *d = &pause_drawn;
+    const Canvas canvas = {out, ENH_W, ENH_PER_DOS_LINE, screen, palette_now};
+    int at;
+    if (!d->there || !enhance_use[USE_PICTURES] || !is_on_screen(d, screen)) return 0;
+    enhance_what = "pause";
+    gun.s = sprites_named("pt", 0);
+    read_palette();
+    for (at = 0; at < SCREEN_PIXELS; at++) {
+        const int x = at % SCREEN_W, y = at / SCREEN_W, u = x - d->x, v = y - d->y;
+        const int inside = u > 7 && u < PANEL_W - 8 && v > 8 && v < PANEL_H - 9, gun_here = is_gun(d, screen, x, y);
+        uint32_t rgb = palette_now[gun_here && gun.s.px ? below_gun(d, x, y) : screen[at]];
+        if (is_panel(d, x, y) && !(gun_here && !gun.s.px)) rgb = purple(rgb, inside);
+        canvas_put(&canvas, at, rgb);
+    }
+    if (gun.s.px) put_console_gun(out, d, screen);
+    return 1;
 }

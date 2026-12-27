@@ -27,11 +27,14 @@ static struct {
     int answered;   /* and has been answered, but the button is still held */
 } menu;
 
+PauseDrawn pause_drawn;
+
 void pause_options_init(void) { snap_region(&menu, sizeof menu); }
 
 void F_00016f78(void) {
     memset(&menu, 0, sizeof menu);
     F_00016f78_orig();
+    pause_drawn.there = 0;
 }
 
 void F_0002e710(void) { /* a sound */
@@ -70,14 +73,12 @@ static void answer(void) {
 }
 
 /* ------------------------------------------------------------------ the picture */
-#define LINE_H  14 /* of the words, with the tail of the J */
-#define FIRST   12 /* the first line, and so on: the last one stays where it is */
-#define LAST    84
-#define LEFT    10 /* the glass */
-#define RIGHT   180
-#define PANEL_W 190
-#define PANEL_H 112
-#define GLASS   243 /* its colour */
+#define LINE_H 14 /* of the words, with the tail of the J */
+#define FIRST  12 /* the first line, and so on: the last one stays where it is */
+#define LAST   84
+#define LEFT   10 /* the glass */
+#define RIGHT  180
+#define GLASS  243 /* its colour */
 
 static int line_y(int line) { return FIRST + line * (LAST - FIRST) / (IN_MINIGAME ? 2 : 3); }
 
@@ -156,6 +157,10 @@ int pause_draws_panel(void) {
     move(R(4) + 4);
     answer();
     panel = panel_with_options(M + (RD32(picture + 8) & MEM_MASK));
+    memcpy(pause_drawn.behind, M + to, sizeof pause_drawn.behind);
+    pause_drawn.panel = panel;
+    pause_drawn.x = x;
+    pause_drawn.y = top;
     for (y = 0; y < PANEL_H; y++) {
         const uint32_t line = to + (uint32_t)((top + y) * 320 + x);
         memcpy(M + line, panel + y * PANEL_W, PANEL_W);
@@ -172,4 +177,9 @@ void pause_moves_pointer(void) {
     if (RD32(R(4)) != G(0x1747cu)) return;
     line = menu.on_options ? 1 : menu.was == 0 ? 0 : menu.was == 1 ? 2 : IN_MINIGAME ? 2 : 3;
     R(3) = (uint32_t)(TOP + line_y(line) - FIRST);
+    pause_drawn.gun_x = (int32_t)R(2);
+    pause_drawn.gun_y = (int32_t)R(3);
+    pause_drawn.gun_w = RD16(R(0));
+    pause_drawn.gun_h = RD16(R(0) + 2);
+    pause_drawn.there = 1;
 }
