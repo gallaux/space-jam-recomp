@@ -39,7 +39,7 @@ You need Python 3 with `capstone` (`pip install capstone`), and:
 
     python build.py DOS.iso [Saturn.cue] [PlayStation.cue] [LooneyTunesBBall.sfc]
 
-Only the DOS disc is required. A folder is searched for all of them. The result is `build/SpaceJam` (`.exe` on Windows).
+Only the DOS disc is required. A folder is searched for all of them. To add another disc later, run it again with just that one. The result is `build/SpaceJam` (`.exe` on Windows).
 
 Optional, for upscaling and CRT filters: [librashader](https://github.com/SnowflakePowered/librashader) 0.12 and RetroArch's
 [slang-shaders](https://github.com/libretro/slang-shaders). Put the library and `shaders/` in `deps/librashader/` before building.

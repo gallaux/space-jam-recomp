@@ -1,18 +1,58 @@
-"""Fail if anything outside build/ could be game content (--no-disc: without comparing with the disc, for CI): a file from the disc, generated code, or an unexpected type."""
-import hashlib, os, sys
-root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-ALLOWED = {".yml", ".py", ".c", ".cpp", ".asm", ".inc", "LICENSE", "COMMIT", ".h", ".md", ".txt", ".bat", ".sh", ".gitignore", ".gitattributes", ".DoubleTroubleRecomp"}
-md5 = lambda p: hashlib.md5(open(p, "rb").read()).hexdigest()
-data = os.path.join(root, "build", "data")
-disc = {md5(os.path.join(d, f)): f for d, _, fs in os.walk(data) for f in fs}
-if not disc and "--no-disc" not in sys.argv: sys.exit("build/data is missing: build once first, so files can be compared with the disc (or --no-disc)")
-bad, n = [], 0
-for d, ds, fs in os.walk(root):
-    ds[:] = [x for x in ds if x not in (".git", "deps", "__pycache__") and os.path.join(d, x) != os.path.join(root, "build")]
-    for f in fs:
-        p = os.path.join(d, f); r = os.path.relpath(p, root); n += 1
-        ext = os.path.splitext(f)[1] or f
-        if md5(p) in disc: bad.append(f"{r}: identical to disc file {disc[md5(p)]}")
-        elif ext not in ALLOWED and not (ext == ".jpg" and r.replace(os.sep, "/").startswith("docs/images/")): bad.append(f"{r}: unexpected file type")
-        elif ext in (".c", ".h") and "int fz = 0; (void)fz;" in open(p, encoding="utf-8").read(): bad.append(f"{r}: looks like generated game code")
-print("\n".join(bad) or f"clean: {n} files, none from the game"); sys.exit(bool(bad))
+"""Fail if anything outside build/ could be content of the game: a file from the disc, generated code, or a type of file that
+does not belong here. check_clean.py [--no-disc]
+
+--no-disc: without comparing with the disc, where there is none (CI)
+"""
+
+from __future__ import annotations
+
+import hashlib
+import sys
+from collections.abc import Iterator
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+DISC = ROOT / "build/data"
+NOT_OURS = {ROOT / "build", ROOT / "deps", ROOT / ".git"}
+ENDINGS = {".yml", ".py", ".c", ".cpp", ".asm", ".inc", ".h", ".md", ".txt", ".toml", ".bat", ".sh", ".DoubleTroubleRecomp"}
+NAMES = {"LICENSE", "COMMIT", ".gitignore", ".gitattributes", ".clang-format", "expected.json"}
+IMAGES = ROOT / "docs/images"
+GENERATED = "int fz = 0; (void)fz;"  # in every function of a translation
+
+
+def md5(path: Path) -> str:
+    return hashlib.md5(path.read_bytes()).hexdigest()
+
+
+def our_files(folder: Path = ROOT) -> Iterator[Path]:
+    for path in sorted(folder.iterdir()):
+        if path.is_file():
+            yield path
+        elif path not in NOT_OURS and path.name not in ("__pycache__", ".ruff_cache"):
+            yield from our_files(path)
+
+
+def problem(path: Path, disc: dict[str, str]) -> str | None:
+    if from_disc := disc.get(md5(path)):
+        return f"identical to {from_disc} of the disc"
+    if path.suffix == ".jpg" and path.parent == IMAGES:
+        return None
+    if path.suffix not in ENDINGS and path.name not in NAMES:
+        return "unexpected type of file"
+    if path.suffix in (".c", ".h") and GENERATED in path.read_text(encoding="utf-8"):
+        return "looks like a translation of the game"
+    return None
+
+
+def main() -> None:
+    disc = {md5(p): p.name for p in DISC.rglob("*") if p.is_file()}
+    if not disc and "--no-disc" not in sys.argv:
+        sys.exit("build/data is missing: build once first, so that files can be compared with the disc (or --no-disc)")
+    files = list(our_files())
+    problems = [f"{p.relative_to(ROOT)}: {what}" for p in files if (what := problem(p, disc))]
+    print("\n".join(problems) or f"clean: {len(files)} files, none from the game")
+    sys.exit(bool(problems))
+
+
+if __name__ == "__main__":
+    main()

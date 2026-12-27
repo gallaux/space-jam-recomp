@@ -1,5 +1,5 @@
 # No disc and nothing from it is ever here, so the game itself cannot be built or run. This checks what can be checked without it:
-# that nothing from the game is in the repository, and that the program compiles and links on Windows and Mac.
+# that nothing from the game is in the repository, that the program compiles and links on Windows and Mac, and what tests/ can test.
 name: CI
 on:
   push:
@@ -23,7 +23,9 @@ jobs:
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
       - run: python tools/check_clean.py --no-disc
-      - run: python -m compileall -q build.py tools
+      - run: pip install -q ruff==0.17.*
+      - run: ruff check . && ruff format --check .
+      - run: python -m unittest discover tests
   windows:
     needs: clean
     runs-on: windows-latest
@@ -40,6 +42,7 @@ jobs:
       - run: python tools/stub.py
       - run: .\build.bat
         shell: cmd
+      - run: ctest --test-dir build/out --output-on-failure
   mac:
     needs: clean
     runs-on: macos-latest
@@ -50,6 +53,7 @@ jobs:
       - run: python3 tools/stub.py
       - run: cmake -S . -B build/out -DCMAKE_BUILD_TYPE=Release
       - run: cmake --build build/out -j 3
+      - run: ctest --test-dir build/out --output-on-failure
   release:
     # a tag v1.2 makes a release of the source. Never a program: it would contain the game.
     if: startsWith(github.ref, 'refs/tags/v')

@@ -3,12 +3,15 @@
 `fixups` lists where a 32-bit absolute address was written, and its target: the best way to find pointers to code
 (jump tables, callbacks). The file itself is never changed.
 """
+
 from __future__ import annotations
 
 import struct
-
-SEL_CODE, SEL_DATA = 0x170, 0x178     # as in runtime/rt.h
+import sys
 from dataclasses import dataclass, field
+from pathlib import Path
+
+SEL_CODE, SEL_DATA = 0x170, 0x178  # as in runtime/machine/rt.h
 
 
 @dataclass
@@ -33,7 +36,7 @@ class LEImage:
     objects: list[LEObject]
     entry: int
     stack: int
-    fixups: dict[int, int] = field(default_factory=dict)    # address of the field -> target
+    fixups: dict[int, int] = field(default_factory=dict)  # address of the field -> target
 
     def obj_at(self, addr: int) -> LEObject | None:
         for o in self.objects:
@@ -46,7 +49,7 @@ class LEImage:
         if o is None:
             raise KeyError(f"{addr:#x} outside the image")
         i = addr - o.base
-        return bytes(o.data[i:i + n]).ljust(n, b"\0")
+        return bytes(o.data[i : i + n]).ljust(n, b"\0")
 
     def u32(self, addr: int) -> int:
         return struct.unpack("<I", self.read(addr, 4))[0]
@@ -57,14 +60,24 @@ class LEImage:
 
 
 def load_le(path: str, rebase: int = 0) -> LEImage:
-    data = open(path, "rb").read()
-    u16 = lambda o: struct.unpack_from("<H", data, o)[0]
-    s16 = lambda o: struct.unpack_from("<h", data, o)[0]
-    u32 = lambda o: struct.unpack_from("<I", data, o)[0]
+    data = Path(path).read_bytes()
+
+    def u16(at: int) -> int:
+        return struct.unpack_from("<H", data, at)[0]
+
+    def s16(at: int) -> int:
+        return struct.unpack_from("<h", data, at)[0]
+
+    def u32(at: int) -> int:
+        return struct.unpack_from("<I", data, at)[0]
+
     le = u32(0x3C)
-    if data[le:le + 2] != b"LE":
+    if data[le : le + 2] != b"LE":
         raise ValueError("not an LE program")
-    h = lambda off: u32(le + off)
+
+    def h(at: int) -> int:  # a field of the LE header
+        return u32(le + at)
+
     npages, eip_obj, eip, esp_obj, esp = h(0x14), h(0x18), h(0x1C), h(0x20), h(0x24)
     page_size, last_page = h(0x28), h(0x2C)
     obj_tab, nobj, opt = h(0x40), h(0x44), h(0x48)
@@ -77,7 +90,7 @@ def load_le(path: str, rebase: int = 0) -> LEImage:
         raw.append((vsize, base + rebase, flags, pidx, pcnt))
 
     def page_file_off(n: int) -> int:
-        e = data[le + opt + (n - 1) * 4: le + opt + n * 4]
+        e = data[le + opt + (n - 1) * 4 : le + opt + n * 4]
         num = (e[0] << 16) | (e[1] << 8) | e[2]
         return data_pages + (num - 1) * page_size
 
@@ -88,11 +101,11 @@ def load_le(path: str, rebase: int = 0) -> LEImage:
             n = pidx + k
             ln = last_page if n == npages else page_size
             off = page_file_off(n)
-            buf[k * page_size: k * page_size + ln] = data[off: off + ln]
+            buf[k * page_size : k * page_size + ln] = data[off : off + ln]
         objects.append(LEObject(i + 1, base, vsize, flags, buf))
 
     fixups: dict[int, int] = {}
-    for ob, (vsize, base, flags, pidx, pcnt) in zip(objects, raw):
+    for ob, (_, _, _, pidx, pcnt) in zip(objects, raw):
         for k in range(pcnt):
             n = pidx + k
             p = le + frt + u32(le + fpt + (n - 1) * 4)
@@ -130,7 +143,7 @@ def load_le(path: str, rebase: int = 0) -> LEImage:
                 target = objects[tobj - 1].base + toff
                 for so in offs:
                     a = k * page_size + so
-                    if stype == 2:              # 16-bit selector, flat model (rt.h)
+                    if stype == 2:  # 16-bit selector, flat model (rt.h)
                         sel = SEL_CODE if objects[tobj - 1].is_code else SEL_DATA
                         if 0 <= a <= len(ob.data) - 2:
                             struct.pack_into("<H", ob.data, a, sel)
@@ -144,7 +157,6 @@ def load_le(path: str, rebase: int = 0) -> LEImage:
 
 
 if __name__ == "__main__":
-    import sys
     img = load_le(sys.argv[1])
     for o in img.objects:
         print(f"object {o.index}: {o.base:#x}..{o.end:#x} {'code' if o.is_code else 'data'}")

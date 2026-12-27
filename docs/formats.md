@@ -19,13 +19,13 @@ The code that reads each one is named at the end of its section.
 
 **`SJ.DAT`** pictures one after another in IFF form (`FORM` ... `PBM `): `BMHD` (width, height, byte 10 = packed), `CMAP` (256 colours), `BODY`.
 Packed = ByteRun1: n < 128 copies n + 1 bytes, n > 128 repeats the next byte 257 - n times. Rows are not padded, even odd ones.
-Counted from 0: 32 is the ray gun, 35 to 70 small A-Z 0-9, 78 to 123 large `A-Z 0-9 ! % - = + : , . ? "`. (`game_menu.c`)
+Counted from 0: 32 is the ray gun, 35 to 70 small A-Z 0-9, 78 to 123 large `A-Z 0-9 ! % - = + : , . ? "`. (`app/menu_art.c`)
 
 **`SMACK/NAME.CSF`** Smacker videos one after another; each is one set of small pictures.
 **`NAME.IDS`** says where they are, 24 bytes a set: flags, then up to 5 offsets into the CSF, `ffffffff` = none. Several = the same set in other
-colours. The game counts a set's pictures from 1. (`sprites.c`)
+colours. The game counts a set's pictures from 1. (`picture/sprites.c`)
 
-**`SOUND/NAME.SND`** 32-bit offsets (the first / 4 = how many), then WAV files. (`host_menu_sound` in `host_sdl.c`)
+**`SOUND/NAME.SND`** 32-bit offsets (the first / 4 = how many), then WAV files. (`host_menu_sound` in `app/audio.c`)
 
 **`SJ.EXE`** a DOS/4GW "LE" program, Watcom C. (`tools/le.py`)
 
@@ -33,10 +33,10 @@ colours. The game counts a set's pictures from 1. (`sprites.c`)
 
 The files are called `AAAAAAxx`; below, `xx`. Colours are 15-bit, red lowest.
 
-**Full screens** no header. 153600 bytes = 320 x 240; 245760 = 512 x 240, of which 320 are shown. (`enhance.c`)
+**Full screens** no header. 153600 bytes = 320 x 240; 245760 = 512 x 240, of which 320 are shown. (`picture/consoles.c`)
 
 **Courts** start with the word 256. At 8 width and height in tiles, at 16 in pixels, at 24 the number of tiles, at 48 the 256 colours, at 560
-the map (16 bits: tile number x 2), then the tiles, 64 bytes each. Colour 0 = nothing. (`courts.c`)
+the map (16 bits: tile number x 2), then the tiles, 64 bytes each. Colour 0 = nothing. (`picture/courts.c`)
 
 **Small pictures: `SPRT` files.** Look for the tags:
 
@@ -72,7 +72,7 @@ The stream is 32-bit words, low first:
 layers - 1 at 2 and 32 bytes a layer from 4: sound address (20 bits, from the lowest 4 of the first word), bit 4 = 8-bit samples, loop start, length.
 Not used by the program.
 
-**CD tracks 2 to 8 are the commentary**, many lines in a row; 10 and up are music. `runtime/commentary.inc` says which part is which DOS sound.
+**CD tracks 2 to 8 are the commentary**, many lines in a row; 10 and up are music. `runtime/sound/commentary.inc` says which part is which DOS sound.
 Common dumps mark every audio track after the first 2 seconds late; `tools/saturn.py` puts that right.
 
 ## PlayStation (little-endian)
@@ -83,7 +83,7 @@ Common dumps mark every audio track after the first 2 seconds late; `tools/satur
 
 **Screens and places in tiles.** `.BGD` in a MET: at 16 width, height, tile width, tile height (a byte each), then the map, 16 bits a tile, `ffff` =
 nothing. `.CEL`: from 20, 8 bytes a tile: x, y, -, - , page (16 bits at 6). The tile is in video memory at x + (page & 15) x 64,
-y + (page >> 4 & 1) x 256. The matching `.TIM` says where in video memory it goes. (`tools/psx.py`, `courts.c`)
+y + (page >> 4 & 1) x 256. The matching `.TIM` says where in video memory it goes. (`tools/psx_pictures.py`, `picture/courts.c`)
 
 **Players: `TOM/PLAYERS/NAME.BIN`**, an archive like MET. Its `.LOS`, after the 12 bytes:
 
@@ -130,7 +130,7 @@ empty), `TRON` (scoreboard), `MSGS` (signs), `BALL`, `MARVIN`. Colours with bit 
 **Crowd: `JUDD/CROWD/CBANM.TIM`** 28 palettes of 16 colours from 0x4fc, then a sheet of 1024 x 256, 4 bits a pixel, from 0x87c.
 
 **Videos: `.STR`** 2336-byte sectors, picture and sound mixed. Pictures are the console's standard MDEC, versions 2 and 3, 320 x 240 at 15 a second.
-(`str.c`)
+(`picture/str.c`)
 
 **Speech: `STR0/*.IXA`** 2336-byte sectors of standard XA ADPCM, mono, 37.8 kHz, 4 bits, several streams woven together (the channel is byte 1).
 

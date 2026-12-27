@@ -1,0 +1,69 @@
+0x1dc94   # CD check: data always present
+0x1bfec   # play_movie
+0x17e60   # use_menu_keys    (stuck key fix)
+0x17e84   # use_match_keys
+0x2e2e0   # process_tasks    (tasks.c)
+0x2e454   # sleep_task       (tasks.c)
+0x2e0e8   # kill_task        (tasks.c)
+0x7e9ed   # longjmp          (tasks.c)
+0x5a4b0   # AIL_install_DIG_INI            (sound.c, to the end)
+0x58bc0   # AIL_minimum_sample_buffer_size
+0x5a1f0   # AIL_allocate_sample_handle
+0x5a020   # AIL_release_sample_handle
+0x59f70   # AIL_init_sample
+0x59cb0   # AIL_set_sample_type
+0x59e50   # AIL_set_sample_file
+0x59930   # AIL_set_sample_playback_rate
+0x59870   # AIL_set_sample_volume
+0x597b0   # AIL_set_sample_pan
+0x596f0   # AIL_set_sample_loop_count
+0x59c00   # AIL_start_sample
+0x59b50   # AIL_stop_sample
+0x599f0   # AIL_end_sample
+0x59520   # AIL_sample_status
+0x581c0   # AIL_set_sample_user_data
+0x58ac0   # AIL_sample_buffer_ready
+0x58890   # AIL_sample_buffer_info
+0x589d0   # AIL_load_sample_buffer
+0x18884   # GrIP start               (input.c)
+0x189f4   # GrIP read pad
+0x187b6   # read_device
+0x29d00   # SmackWait
+0x1a294   # start_music
+0x17cec   # one picture of the credits (credits.c)
+0x19bd8   # start_sound
+0x4af3c   # Network Play (online_ui.c)
+0x48df2   # delay (game.c)
+0x1e7b0   # the options menu: its place is Online Play's now
+0x1d53c   # the main menu: what is pressed
+0x2d47c   # start_anim
+# wide.c: what a match draws with
+0x2718c
+0x26be8
+0x26d38
+0x2761c
+0x27870
+0x27ad0
+0x27d34
+0x27fd0
+0x280dc
+0x28230
+0x28398
+0x235d0
+0x28698
+# sprites.c: what the menus and mini-games draw with
+0x2d990
+0x1bc1c
+0x231c8
+0x622c8   # player selection: one look at the controls (overrides.c)
+0x1aa38   # load what a match needs, the court too (overrides.c)
+0x3f45b   # rand
+# minigames.c: a demo, the player selection
+0x1cd2c
+0x5f3c4
+0x2a1f0
+0x6afa4
+0x26918
+0x26a7c
+0x7482c
+0x6ad40

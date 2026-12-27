@@ -1,0 +1,96 @@
+{
+ "credits": {
+  "game": "f1dee8b1",
+  "sound": "88ca4e79",
+  "pictures": "456bbebf"
+ },
+ "four players": {
+  "game": "acdaa5a0",
+  "sound": "ab3b5ad5"
+ },
+ "four players, PlayStation controllers": {
+  "game": "6b0cdc72",
+  "sound": "8e246865",
+  "pictures": "7a41f75d"
+ },
+ "four players, Saturn controllers": {
+  "game": "6b0cdc72",
+  "sound": "8e246865",
+  "pictures": "37eb1f3f"
+ },
+ "four players, rewound": {
+  "game": "acdaa5a0",
+  "sound": "ab3b5ad5"
+ },
+ "match": {
+  "game": "63b94bfd",
+  "sound": "edc665e9"
+ },
+ "match, costumes": {
+  "game": "a692a338",
+  "sound": "ae5a4799",
+  "pictures": "0fc930bc"
+ },
+ "match, improved": {
+  "game": "63b94bfd",
+  "sound": "21dab85d",
+  "pictures": "171897e3"
+ },
+ "match, rewound": {
+  "game": "63b94bfd",
+  "sound": "21dab85d"
+ },
+ "mini-game 1": {
+  "game": "01387abc",
+  "sound": "6c5e145a",
+  "pictures": "f82d98c6"
+ },
+ "mini-game 2": {
+  "game": "8034bc63",
+  "sound": "4f711ead",
+  "pictures": "1d8a7479"
+ },
+ "mini-game 3": {
+  "game": "0ca88d11",
+  "sound": "b08d4ce5",
+  "pictures": "537c77b1"
+ },
+ "mini-game 4": {
+  "game": "319b0dcc",
+  "sound": "af9b6235",
+  "pictures": "01bc751a"
+ },
+ "mini-game 5": {
+  "game": "ac4ae972",
+  "sound": "40ba1181",
+  "pictures": "617ef821"
+ },
+ "mini-game 6": {
+  "game": "7ad142a7",
+  "sound": "24e819c5",
+  "pictures": "ac254f0a"
+ },
+ "pause": {
+  "game": "500cbf2e",
+  "sound": "95be4ca5",
+  "pictures": "c55e4628"
+ },
+ "running and shooting": {
+  "game": "a692a338",
+  "sound": "b86f0c01"
+ },
+ "tournament": {
+  "game": "fe68d073",
+  "sound": "38780fc1"
+ },
+ "tournament, improved": {
+  "game": "fe68d073",
+  "sound": "aa8d4431",
+  "pictures": "39a5d0a6"
+ },
+ "widescreen without the other discs": {
+  "game": "a692a338",
+  "sound": "b86f0c01",
+  "pictures": "e0d152ee"
+ }
+}

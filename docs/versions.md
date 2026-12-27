@@ -7,7 +7,7 @@ The three games share their artwork and recordings. What differs is what each co
 
 | | Used | Why |
 |---|---|---|
-| Rules, controls, timing | **DOS** | It is the program that runs. Nothing below changes how it plays |
+| Rules, controls, timing | **DOS** | It is the program that runs, and the most complete: see [How they play](#how-they-play) |
 | Players in matches | **DOS** | The same drawings and nearly the same colours on all three, but the consoles' were packed with loss: stray dots, and blue specks on the green Monstar. PlayStation adds a black outline: F1 > Looks > Player outlines draws one around the DOS players |
 | Courts, also the 7 hidden ones | **PlayStation**; **Saturn** for the moon | 256 colours of their own; on DOS they share 256 with everything else. Some PlayStation backgrounds end in black lines above the floor: they are filled, and so is the black under the arena's front seats, which is on all three discs |
 | Mark under your player | **PlayStation**'s way | An oval, filled when you have the ball, instead of a flat diamond. Its colours too: cyan, red, yellow, green for players 1 to 4, on the controllers and portraits as well |
@@ -20,8 +20,9 @@ The three games share their artwork and recordings. What differs is what each co
 | Main menu | **PlayStation** (or Saturn) | 15-bit colour. The dog with the television is only on DOS. Its buttons say Online Play and Options on every version |
 | Player selection, its stats board and portraits, final screen | **PlayStation** (or Saturn; the board only PlayStation) | 15-bit colour; cleaner outlines |
 | Pause panel | Purple | DOS has a green one, the PlayStation none |
-| Options menu background, buttons, Hall of Hijinx targets, basketball star of the locker room | **Saturn** | Whole outlines and more colours, see below |
+| Options menu background, buttons, Hall of Hijinx curtain and targets, basketball star of the locker room | **Saturn** | Whole outlines and more colours, see below |
 | Loading screen before a match | **PlayStation** | DOS is black for three seconds. 2.5 here, or none: F1 > Match > Loading screen |
+| End credits | **Saturn** for 12 pages, **DOS** for those that name the PC team, **PlayStation** for "That's all Folks!" | Each version names its own people. 15-bit colour, 240 lines |
 | Mice in the menus | **DOS** | Chosen by eye |
 | Shoot Out, most full screens | **Saturn** (or PlayStation) | 15-bit colour, 240 lines |
 | Music | **Saturn** | Stereo CD audio; mono on DOS. The menus repeat 2.5 seconds, as in 1996; F1 > Sound > Menu music plays a whole song there instead |
@@ -32,7 +33,7 @@ The three games share their artwork and recordings. What differs is what each co
 | Space Race | **DOS**, with **PlayStation**'s ships | The same in all three. PlayStation has seven more ships, two of which fly in each race. Off: F1 > Looks > Extra ships |
 | Trophy room and its furniture | **PlayStation** | Its own colours. The dog is **Saturn**'s. Shoes, toys and shorts stay the DOS version's, and so do Daffy and the alien, as in matches |
 | Controllers on Select Team | **PlayStation** | Clearest to read. Or DOS, Saturn: F1 > Versions |
-| Menu lettering | **DOS** | Or PlayStation: F1 > Versions |
+| Menu lettering | **DOS** | Or PlayStation: F1 > Versions. The F1 menu's letters are the DOS options screen's, drawn again: no version has them all |
 
 ![The same places in the DOS version and here](images/detail.jpg)
 *Left: DOS. Right: here, without upscaling. Top: the oval and the court. Bottom: the PlayStation's player selection.*
@@ -54,13 +55,20 @@ The three games share their artwork and recordings. What differs is what each co
 
 In 136 lines of commentary found on all three discs, the recording is the same. DOS stops at 11 kHz; Saturn goes on to 18 kHz.
 
+## How they play
+
+Compared: the 4800 bytes of numbers that steer players and ball, and those for running and jumping, are the same in all three. The DOS
+computer players have 32 things they can do, PlayStation's 30, and only DOS has three difficulties. So there was nothing to bring over
+but how it looks: Marvin's turning and shadow, the oval, the portraits. Not compared line by line: the code of the ball's flight and of
+the mini-games.
+
 ## Looney Tunes B-Ball (SNES)
 
 Space Jam's players are these sprites, redrawn with new shirts: the same size (Bugs 65 pixels tall there, 62 here), 15 colours
 against 14 to 16, and the same list of moves in another order. Most of the 65 moves match one to one. The rest are dunks, steals and
 hanging on the rim, drawn differently; each player's two special dunks stand for each other. Running has 8 pictures instead of 12.
 
-The special dunks are put together from all of a player's pictures there: Taz has his tornado and Wile E. a rocket, but Bugs has no carrot and Wile E. no springs or parachute. `prop_sound` in `runtime/overrides.c` lists the sounds left out.
+The special dunks are put together from all of a player's pictures there: Taz has his tornado and Wile E. a rocket, but Bugs has no carrot and Wile E. no springs or parachute. `prop_sound` in `runtime/game/overrides.c` lists the sounds left out.
 
 Left out: Marvin, who would need a place on the team.
 
@@ -72,6 +80,7 @@ Left out: Marvin, who would need a place on the team.
 | PlayStation: "Shoot The Lights Out!" | A draft of the Shoot Out title card |
 | PlayStation: save and load tournament, controller assignment | Made for memory cards and one kind of pad; the DOS screens and F1 > Controls do more |
 | PlayStation: "End of Game" | Shown nowhere, no such moment in the DOS game |
+| PlayStation: a longer tournament introduction | The DOS game has no moment for it |
 | Saturn: gym with a plain floor | An unfinished drawing of the Shoot Out's place, with white edges |
 
 ## Not settled
