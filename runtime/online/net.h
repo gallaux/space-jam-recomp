@@ -64,6 +64,9 @@ int net_booting(void);     /* the start-up everybody runs alone, unseen */
 /* Between two frames of the game. ready: 0 = wait a little and ask again. frame: then exactly once, before
  * the game goes on. */
 int net_ready(void);
+/* How much longer than usual this frame is to last, in ms: this machine is ahead of the others. Without it the one
+ * that began first would run into the limit all the time, and stop. */
+double net_slower(void);
 void net_frame(const uint16_t raw[2]);
 int net_final(void); /* everything run so far is certain */
 void net_close(void);

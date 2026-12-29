@@ -7,6 +7,7 @@
 #include <ws2tcpip.h>
 #endif
 #include "net.h"
+#include "code.h"
 #include "packets.h"
 #include "cps2recomp/portmap.h"
 #include "cps2recomp/udp_socket.h"
@@ -30,7 +31,7 @@ using port::NetAddress;
 using port::UdpSocket;
 
 namespace {
-constexpr int kProtocol = 9, kMostMachines = 4, kMostSeats = 2, kMostAhead = 8, kInputs = 128, kHashEvery = 60;
+constexpr int kProtocol = 10, kMostMachines = 4, kMostSeats = 2, kMostAhead = 8, kInputs = 128, kHashEvery = 60;
 constexpr size_t kMostConfig = 4096;
 using Controls = std::array<uint16_t, kMostSeats>;
 
@@ -85,7 +86,6 @@ std::array<bool, kMostMachines> left{};
 std::array<Kept, 16> kept;
 uint64_t frame = 0, confirmed = 0, waitedAt = ~0ull, sentAt = 0, sentFrame = ~0ull;
 std::array<uint64_t, kMostMachines> sentUpTo{};
-int waitTicks = 0;
 std::map<uint64_t, uint32_t> ourHashes;
 uint64_t lastHashFrame = 0;
 uint32_t lastHash = 0;
@@ -549,7 +549,6 @@ void Reset() { // as if nothing had been played yet
     frame = confirmed = sentAt = helloAt = 0;
     waitedAt = sentFrame = ~0ull;
     sentUpTo = {};
-    waitTicks = 0;
     ourHashes.clear();
     lastHashFrame = 0;
     lastHash = 0;
@@ -683,7 +682,11 @@ int net_open(const NetOptions *o, const char *data_dir) {
     opt.people = std::clamp(opt.people, 1, 2);
     delayFrames = std::clamp(opt.delay, 0, 6);
     joinPort = opt.port ? opt.port : NET_PORT;
-    if (!opt.hosting && opt.address) UdpSocket::Split(opt.address, joinHost, joinPort);
+    if (!opt.hosting && opt.address) {
+        char address[40];
+        UdpSocket::Split(address_of_code(opt.address, address, sizeof address) ? address : opt.address, joinHost,
+                         joinPort);
+    }
     rnd = static_cast<uint32_t>(NowMs());
     content = Content(data_dir);
     ownName = NameOf(opt.name);
@@ -699,7 +702,7 @@ int net_open(const NetOptions *o, const char *data_dir) {
         agreed = cheats;
         const uint32_t ip = port::portmap::detail::LocalIp();
         if (ip)
-            where = "On this network: " + port::portmap::Ip(ip) +
+            where = "This network: " + port::portmap::Ip(ip) +
                     (joinPort == NET_PORT ? "" : ":" + std::to_string(joinPort));
         if (opt.forward)
             forwarding = std::async(std::launch::async, [p = joinPort] { return port::portmap::Open(p, 4000); });
@@ -722,9 +725,14 @@ int net_waiting(void) {
         if (forwarding.valid() && forwarding.wait_for(std::chrono::seconds(0)) == std::future_status::ready) {
             forward = forwarding.get();
             forwardKnown = true;
-            where += forward.ok
-                         ? (where.empty() ? "" : "\n") + std::string("Over the internet: ") + forward.external
-                         : "\nOver the internet: open UDP port " + std::to_string(joinPort) + " in your router";
+            char code[20];
+            where += "\n";
+            if (!forward.ok)
+                where += "Internet: open UDP port " + std::to_string(joinPort);
+            else if (code_of_address(forward.external.c_str(), code, sizeof code))
+                where += std::string("Internet code: ") + code;
+            else
+                where += "Internet: " + forward.external;
             fprintf(stderr, "[online] router: %s\n", forward.ok ? forward.external.c_str() : forward.why.c_str());
         }
         links.erase(
@@ -793,27 +801,20 @@ int net_ready(void) {
     Compare();
     if (!ended.empty()) return 1;
     if (frame >= Slowest() + kMostAhead) {
-        waits++;
+        waits += waitedAt != frame;
+        waitedAt = frame;
         SendAllInputs();
         return 0;
     }
-    // (once a second: this machine ahead of the others in time gives some of it back)
-    if (frame && frame != waitedAt && (waitTicks || frame % 60 == 0)) {
-        double lead = 0;
-        for (const Link &l : links)
-            if (!l.gone && l.frame < frame)
-                lead = std::max(lead, std::min((l.ahead - l.theirAhead) / 2, static_cast<double>(frame - l.frame)));
-        const int available = static_cast<int>(std::min(lead, 8.0));
-        waitTicks = frame % 60 == 0 ? available : std::min(waitTicks, available);
-        if (waitTicks > 0) {
-            --waitTicks;
-            waitedAt = frame;
-            waits++;
-            SendAllInputs();
-            return 0;
-        }
-    }
     return 1;
+}
+
+double net_slower(void) {
+    double lead = 0; // frames
+    if (!on || booting || !ended.empty()) return 0;
+    for (const Link &l : links)
+        if (!l.gone) lead = std::max(lead, (l.ahead - l.theirAhead) / 2);
+    return lead < 0.25 ? 0 : std::min(lead / 4, 0.75);
 }
 
 void net_frame(const uint16_t raw[2]) {
@@ -867,7 +868,9 @@ void net_frame(const uint16_t raw[2]) {
         for (uint64_t at = wrong; at < frame; at++) {
             if (at != wrong) Take(at);
             Compose(at);
+            rt_rehearsing = at + 1 < frame;
             game_step();
+            rt_rehearsing = 0;
             Quiet();
         }
         secondCount++;
@@ -917,7 +920,7 @@ void net_close(void) {
             for (Link &l : links)
                 if (!l.gone) sock.Send(l.address, w.out.data(), w.out.size());
         if (on)
-            fprintf(stderr, "[online] %llu frames, %llu rollbacks, %llu frames run again, %llu waits\n",
+            fprintf(stderr, "[online] %llu frames, %llu rollbacks, %llu frames run again, %llu frames had to wait\n",
                     static_cast<unsigned long long>(frame), static_cast<unsigned long long>(totalBack),
                     static_cast<unsigned long long>(totalAgain), static_cast<unsigned long long>(waits));
     }

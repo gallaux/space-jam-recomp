@@ -290,6 +290,8 @@ extern uint32_t poll_counter;
 void rt_poll(void);
 /* a loop of the game that only waits (found by tools/recomp.py): sleep until the next event */
 void rt_wait_loop(void);
+void rt_wait_for_tick(void);
+
 #define WAIT_LOOP() rt_wait_loop()
 #define POLL_EVERY  256u
 #define POLL()                                       \

@@ -51,6 +51,21 @@ static double now_ms(void) {
 
 void host_message(const char *title, const char *text) { fprintf(stderr, "%s: %s\n", title, text); }
 
+/* --pace: how many new pictures there were in each second */
+static int pace_wanted;
+
+static void count_pictures(void) {
+    static uint32_t before;
+    static unsigned n;
+    const uint32_t sum = hashed(FNV_START, M + VGA_BASE, 64000);
+    n += sum != before;
+    before = sum;
+    if (frame % 60 == 59) {
+        fprintf(stderr, "[pace] frame %u: %u\n", frame, n);
+        n = 0;
+    }
+}
+
 /* ------------------------------------------------------------------ files */
 static void put32(uint8_t *p, uint32_t v) { memcpy(p, &v, 4); }
 
@@ -183,7 +198,9 @@ static void run_again(unsigned from, unsigned to, int with_wrong_controls) {
         if (f != from) take_snapshot(f);
         start = now_ms();
         input_frame(&in);
+        rt_rehearsing = f + 1 < to;
         game_step();
+        rt_rehearsing = 0;
         sound_quiet = 1;
         sound_mix(pcm, sound_due());
         sound_quiet = 0;
@@ -274,8 +291,12 @@ static int join_match(const char *data_dir) {
 
 /* Keeps the pace of a real game: 60 frames a second. In the script "p1:FRAME:BITS:LENGTH" is what the first
  * person here holds, p2 the second. */
+static unsigned hitches; /* frames that came late: two pictures' time after the one before */
+
 static void online_step(void) {
-    static double due;
+    enum { HITCH = 30 }; /* ms */
+
+    static double due, last;
     uint16_t held[2] = {0};
     InputFrame in = {{0}};
     if (net_booting()) {
@@ -298,10 +319,12 @@ static void online_step(void) {
         if (frame % 9 == 0) random = random * 1103515245u + random_players;
         held[0] |= (uint16_t)(random >> 16 & 0xff);
     }
-    due += 1000.0 / 60;
+    due += 1000.0 / 60 + net_slower();
     while (now_ms() < due) sleep_ms(1);
     if (now_ms() > due + 100) due = now_ms();
     while (!net_ready()) sleep_ms(1);
+    hitches += last && now_ms() - last > HITCH;
+    last = now_ms();
     net_frame(held);
 }
 
@@ -309,7 +332,7 @@ static void online_report(void) {
     uint32_t at, sum = net_last_hash(&at);
     int ping, behind, back;
     net_stats(&ping, &behind, &back);
-    fprintf(stderr, "[online] ping %d ms, state at frame %u: %08x%s%s\n", ping, at, sum,
+    fprintf(stderr, "[online] ping %d ms, %u hitches, state at frame %u: %08x%s%s\n", ping, hitches, at, sum,
             net_ended() ? ", ended: " : "", net_ended() ? net_ended() : "");
     net_close();
 }
@@ -323,8 +346,10 @@ void host_exit(int code) {
         fprintf(stderr, "[rewind] %u rewinds, %u frames run again; ms per snapshot %.2f, rewind %.2f, frame %.2f\n",
                 rewinds.n, steps.n, snapshots.ms / snapshots.n, rewinds.ms / rewinds.n, steps.ms / steps.n);
     fprintf(stderr,
-            "exit code %d, frame %u, virtual %.1f s, sounds %u, peak %u, sound %08x, pictures %08x, checksum %08x\n",
-            code, frame, clock_now() / 1e6, sound_started, loudest, sound_sum, picture_sum, game_sum);
+            "exit code %d, frame %u, speed %.0f %%, virtual %.1f s, sounds %u, peak %u, sound %08x, pictures %08x, "
+            "checksum %08x\n",
+            code, frame, 100.0 * speed_ticks / (speed_frames ? speed_frames : 1), clock_now() / 1e6, sound_started,
+            loudest, sound_sum, picture_sum, game_sum);
     exit(code);
 }
 
@@ -349,6 +374,7 @@ void host_frame(void) {
     int code;
     hear();
     if (frame % 10 == 0) game_sum = hashed(game_sum, M + VGA_BASE, 64000);
+    if (pace_wanted) count_pictures();
     if (every && frame % every == 0 && vga_mode == 0x13) {
         save_pictures();
         if (rt_cfg.verbose && movie_playing >= 0)
@@ -394,7 +420,10 @@ static const Option options[] = {
     {"--hash", FLAG, &hash_only, 1},
     {"--letters", FLAG, &letters_on, 1},
     {"--mini", NUMBER, &minigame_wanted, 0},
+    {"--names", FLAG, &names_on, 1},
+    {"--name", TEXT, &net.name, 0},
     {"--outlines", FLAG, &outlines_on, 1},
+    {"--pace", FLAG, &pace_wanted, 1},
     {"--people", NUMBER, &net.people, 0},
     {"--port", NUMBER, &net.port, 0},
     {"--ps-pads", FLAG, &enhance_pads, 1},

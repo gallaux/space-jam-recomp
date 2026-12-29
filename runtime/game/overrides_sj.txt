@@ -51,6 +51,7 @@
 0x28398
 0x235d0
 0x28698
+0x51dc4   # Space Race: a layer of the background (space_race.c)
 # sprites.c: what the menus and mini-games draw with
 0x2d990
 0x1bc1c

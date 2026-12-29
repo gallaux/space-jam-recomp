@@ -62,9 +62,9 @@ extern int audio_silent; /* tests: a real device, at no volume */
 void audio_open(void);
 void audio_close(void);
 void audio_pause(int on);
-double audio_play(int16_t *pcm,
-                  int frames); /* ms by which the next frame should come later, to keep the queue even */
-void audio_menu_goes_on(void); /* the main menu's music, while our menu is open there */
+double audio_play(int16_t *pcm, int frames, double slower); /* slower: net_slower(). Returns ms by which the next
+                                                               frame should come later, to keep the queue even */
+void audio_menu_goes_on(void);                              /* the main menu's music, while our menu is open there */
 void audio_report(void);
 
 /* ------------------------------------------------------------------ events.c */

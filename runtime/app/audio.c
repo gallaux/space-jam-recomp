@@ -49,7 +49,21 @@ void audio_pause(int on) {
 
 static unsigned queued(void) { return SDL_GetQueuedAudioSize(device) / BYTES; }
 
-double audio_play(int16_t *pcm, int frames) {
+/* The same sound, a little longer. */
+static int stretched(int16_t *out, const int16_t *pcm, int frames, double longer) {
+    const int n = (int)(frames * longer);
+    int i, c;
+    for (i = 0; i < n; i++) {
+        const double at = (double)i * (frames - 1) / (n - 1);
+        const int from = (int)at, next = from + 1 < frames ? from + 1 : from;
+        for (c = 0; c < 2; c++)
+            out[2 * i + c] = (int16_t)(pcm[2 * from + c] + (pcm[2 * next + c] - pcm[2 * from + c]) * (at - from));
+    }
+    return n;
+}
+
+double audio_play(int16_t *pcm, int frames, double slower) {
+    static int16_t more[2 * (SOUND_MAX_FRAMES + SOUND_MAX_FRAMES / 8)];
     unsigned q;
     int i;
     if (!device) return 0;
@@ -66,6 +80,10 @@ double audio_play(int16_t *pcm, int frames) {
         memset(pcm, 0, (size_t)frames * BYTES);
     else if (setting[S_VOLUME])
         for (i = 0; i < 2 * frames; i++) pcm[i] = (int16_t)(pcm[i] * settings_percent() / 100);
+    if (slower > 0 && frames > 1) {
+        frames = stretched(more, pcm, frames, 1 + slower / (1000.0 / 60));
+        pcm = more;
+    }
     if (q < MOST_QUEUED) SDL_QueueAudio(device, pcm, (Uint32)frames * BYTES);
     return q > TOO_MUCH ? 0.15 : q < TOO_LITTLE ? -0.15 : 0;
 }
@@ -74,7 +92,7 @@ void audio_menu_goes_on(void) {
     static int16_t pcm[2 * SOUND_MAX_FRAMES];
     while (device && queued() < SOUND_RATE / 15) {
         sound_mix(pcm, SOUND_RATE / 60);
-        audio_play(pcm, SOUND_RATE / 60);
+        audio_play(pcm, SOUND_RATE / 60, 0);
     }
 }
 

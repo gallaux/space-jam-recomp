@@ -151,6 +151,10 @@ uint32_t poll_counter;
 static uint64_t next_tick_us, next_frame_us;
 static uint32_t polls_since_frame;
 
+/* The game's own rate. As long as a frame: its ticks could otherwise come so shortly before the end of one that the
+ * picture is sometimes ready in time and sometimes not. */
+#define PIT_60_HZ 19887u
+
 /* the next event that can change anything for the game: clock (IRQ 0), its timer, the next frame */
 static uint64_t next_event_us(void) {
     uint64_t t = next_tick_us < next_frame_us ? next_tick_us : next_frame_us;
@@ -167,6 +171,16 @@ void rt_wait_loop(void) {
         if (next > now) host_sleep_us(next - now);
     }
     rt_poll();
+}
+
+/* The main loops of a match and of Space Race draw as often as they can: thousands of times a second here, all the
+ * same until the clock ticks. Once is enough. */
+void rt_wait_for_tick(void) {
+    enum { TICKS_DUE = 0x138724, TICKS = 0x138758, TRIES = 8 };
+
+    const uint32_t now = RD32(G(TICKS));
+    int i;
+    for (i = 0; i < TRIES && (int32_t)RD32(G(TICKS_DUE)) <= 0 && RD32(G(TICKS)) == now; i++) rt_wait_loop();
 }
 
 #ifdef SJ_PROFILE
@@ -236,7 +250,8 @@ static void prof_hit(void) {
     }
 }
 #endif
-int rt_no_time;
+int rt_no_time, rt_rehearsing;
+unsigned speed_ticks, speed_frames;
 
 void rt_poll(void) {
     if (rt_no_time) {
@@ -258,7 +273,9 @@ void rt_poll(void) {
     }
     while (now >= next_tick_us && guard++ < 8) {
         uint32_t div = pit_reload ? pit_reload : 65536u;
-        next_tick_us += (uint64_t)div * 1000000u / 1193182u;
+        speed_ticks += pit_reload == PIT_60_HZ;
+        /* at the game's own rate the end of the frame brings the next one: see below */
+        next_tick_us += pit_reload == PIT_60_HZ ? 2 * FRAME_US : (uint64_t)div * 1000000u / 1193182u;
         rt_raise_irq(0);
     }
     if (guard >= 8) next_tick_us = now;
@@ -282,7 +299,11 @@ void rt_poll(void) {
         polls_since_frame = 0;
         next_frame_us += FRAME_US;
         if (next_frame_us <= now) next_frame_us = now + FRAME_US;
-        coro_to_host();    /* host_frame(), which is then outside the game */
+        coro_to_host(); /* host_frame(), which is then outside the game */
+        if (pit_reload == PIT_60_HZ) {
+            next_tick_us = now; /* each picture has one tick, right after it */
+            speed_frames++;
+        }
         if (pm_vec_off[9]) /* the game's keyboard handler; otherwise the BIOS queue (int 16h) */
             while (host_key_pop(&sc)) {
                 kbd_port60 = sc;

@@ -8,6 +8,7 @@
 #include "courts.h"
 #include "enhance.h"
 #include "input.h"
+#include "match.h"
 #include "sprites.h"
 
 const char *enhance_what = "";
@@ -35,8 +36,8 @@ static int whole_picture(uint32_t *out, const uint8_t *screen) {
         enhance_what = "credits";
         return 1;
     }
-    return loading_picture(out, screen) || trophy_room_picture(out, screen) || background_picture(out, screen) ||
-           title_card_picture(out, screen) || room_picture(out, screen);
+    return race_picture(out, screen) || loading_picture(out, screen) || trophy_room_picture(out, screen) ||
+           background_picture(out, screen) || title_card_picture(out, screen) || room_picture(out, screen);
 }
 
 static int picture_with_controllers(uint32_t *out, const uint8_t *screen) {
@@ -51,22 +52,30 @@ static int picture_with_controllers(uint32_t *out, const uint8_t *screen) {
     return 1;
 }
 
+static int picture_with_marks(uint32_t *out, const uint8_t *screen) {
+    static uint8_t without[SCREEN_PIXELS];
+    const Canvas canvas = {out, ENH_W, ENH_PER_DOS_LINE, screen, palette_now};
+    if (!shoot_out_lift(screen, without)) return picture_with_controllers(out, screen);
+    if (!whole_picture(out, without)) plain_picture(out, without);
+    shoot_out_put(&canvas);
+    return 1;
+}
+
 int enhance_picture(uint32_t *out) {
     const uint8_t *screen = M + VGA_BASE;
     const int pictures = enhance_use[USE_PICTURES], in_colours = vga_mode == 0x13 && movie_playing < 0;
     const Canvas canvas = {out, ENH_W, ENH_PER_DOS_LINE, screen, palette_now};
-    int done, small, letters, locker, ships, pads;
+    int done, small, letters, locker, pads;
     if (ready && in_colours && (main_menu_picture(out) || pause_picture(out, screen))) return 1;
-    done = picture_with_controllers(out, screen);
+    done = picture_with_marks(out, screen);
     if (!ready || !in_colours) return done;
 
     /* what the game drew on it */
     small = pictures && sprites_seen(screen);
     letters = letters_seen(screen);
     locker = consoles_there() && pictures && locker_seen(screen);
-    ships = pictures && ships_seen(screen);
     pads = !controllers_wanted() && pads_seen(screen);
-    if (!small && !letters && !locker && !ships && !pads) return done;
+    if (!small && !letters && !locker && !pads) return done;
     if (!done) {
         plain_picture(out, screen);
         enhance_what = "small";
@@ -74,7 +83,6 @@ int enhance_picture(uint32_t *out) {
     read_palette();
     if (locker) locker_paint(&canvas, locker_room_pixel);
     if (pads) pads_paint(&canvas);
-    if (ships) ships_paint(&canvas);
     if (small) sprites_paint(&canvas);
     if (letters) letters_paint(&canvas);
     return 1;

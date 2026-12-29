@@ -98,8 +98,10 @@ extern const uint8_t player_colour[5][3]; /* the PlayStation's (CIRCLES.HUF), by
 extern PadPicture pad_picture[PAD_PICTURES];
 int game_quick(void); /* 1 while it hurries */
 void dos_forget_files(void);
-void game_step(void);  /* run the game to its next frame, from outside it */
-extern int rt_no_time; /* 1 = no time passes and nothing interrupts (wide.c draws) */
+void game_step(void);     /* run the game to its next frame, from outside it */
+extern int rt_no_time;    /* 1 = no time passes and nothing interrupts (wide.c draws) */
+extern int rt_rehearsing; /* 1 = a frame is run again and another follows at once: nobody will see it */
+extern unsigned speed_ticks, speed_frames; /* of the game's clock at 60 Hz: as many of one as of the other */
 uint64_t clock_now(void);
 void host_sleep_us(uint64_t us);
 

@@ -65,6 +65,31 @@ def tiled(met: bytes, map_at: int, cel_at: int, vram: VideoMemory, columns: int,
     return screen
 
 
+class PaletteMemory:
+    """A TIM of 256 colours: its tiles name a page and one of its palettes."""
+
+    def __init__(self, tim: bytes):
+        if tim[:4] != b"\x10\0\0\0" or tim[4] & 15 != 9:
+            raise ValueError("not a picture of 256 colours")
+        self.bytes, self.colours = bytearray(VRAM_W * VRAM_H * 2), {}
+        at = 8
+        size, x, y, width, height = struct.unpack_from("<I4H", tim, at)
+        for row in range(height):
+            self.colours[x, y + row] = struct.unpack_from(f"<{width}H", tim, at + 12 + row * width * 2)
+        at += size
+        _, x, y, width, height = struct.unpack_from("<I4H", tim, at)
+        for row in range(height):
+            to = ((y + row) * VRAM_W + x) * 2
+            self.bytes[to : to + width * 2] = tim[at + 12 + row * width * 2 : at + 12 + (row + 1) * width * 2]
+
+    def tile(self, cel: bytes, at: int) -> array:
+        u, v, palette, _, page = struct.unpack_from("<BBHHH", cel, at)
+        colours = self.colours[(palette & 63) * 16, palette >> 6]
+        start = (((page >> 4 & 1) * 256 + v) * VRAM_W + (page & 15) * 64) * 2 + u
+        rows = (self.bytes[start + row * VRAM_W * 2 :][:TILE] for row in range(TILE))
+        return array("H", (colours[n] for row in rows for n in row))
+
+
 # ---------------------------------------------------------------- blocks of 4 x 4 and 8 x 8
 def _is_used(data: bytes, at: int, number: int) -> int:
     return data[at + number // 8] >> number % 8 & 1

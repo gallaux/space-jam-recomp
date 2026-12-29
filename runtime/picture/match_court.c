@@ -120,7 +120,8 @@ void court_colours(void) {
     if (!wide.has_court) return;
     for (y = 0; y < SCREEN_H; y++) {
         uint32_t *line = wide.court + y * drawing.w;
-        const int row = y - CAMERA_Y, from = row >= 0 && row < floor_h ? floor_x(row) + drawing.left : 0;
+        const int below = y - CAMERA_Y, row = below < floor_h ? below : 2 * floor_h - 2 - below;
+        const int from = row >= 0 && row < floor_h ? floor_x(row) + drawing.left : 0;
         for (x = 0; x < drawing.w; x++) {
             const int on_floor = row >= 0 && row < floor_h && from + x >= 0 && from + x < floor_w;
             line[x] = on_floor ? court_pixel(floor, from + x, row) : court_pixel(behind, left + x, y - top);

@@ -365,7 +365,7 @@ static int join(void) {
                      g[i].players == 1 ? "PLAYER" : "PLAYERS");
             item[i] = text[i];
         }
-        item[n] = "TYPE AN ADDRESS";
+        item[n] = "TYPE A CODE";
         item[n + 1] = "BACK";
         centre(38, DIM, n ? "ON THIS NETWORK" : "LOOKING FOR GAMES ON THIS NETWORK");
         r = choose(item, n + 2, &at, 62, 18, NULL);
@@ -381,7 +381,7 @@ static int join(void) {
             held = ~0u;
         } else if (r == n) {
             net_search(0);
-            type("TYPE AN ADDRESS", "THE HOST SEES IT ON THEIR SCREEN", online_address, sizeof online_address);
+            type("TYPE A CODE", "THE HOST SEES IT ON THEIR SCREEN", online_address, sizeof online_address);
             if (online_address[0]) done = lobby(0, online_address);
             if (done) return 1;
             net_search(1);
@@ -428,6 +428,14 @@ static void in_match(void) { /* Network Play during an online match: every machi
     }
 }
 
+static void ask_name(void) { type("YOUR NAME", "LETTERS AND NUMBERS", online_name, 13); }
+
+/* The first time: or everybody would be PLAYER. */
+static void ask_name_once(void) {
+    static int asked;
+    if (!asked++ && !strcmp(online_name, "PLAYER")) ask_name();
+}
+
 static void online_play(void) {
     static const char *const item[] = {"HOST A GAME", "JOIN A GAME", NULL, NULL, "BACK"};
     const char *it[5];
@@ -458,12 +466,13 @@ static void online_play(void) {
                 online_people = 3 - online_people;
                 if (r != 3) noise(0x16);
             }
+            if (r == 0 || r == 1) ask_name_once();
             if (r == 0)
                 start = lobby(1, NULL);
             else if (r == 1)
                 start = join();
             else if (r == 2)
-                type("YOUR NAME", "LETTERS AND NUMBERS", online_name, 13);
+                ask_name();
             else if (r == 4 || r == -1)
                 break;
             if (r == 0 || r == 1) held = ~0u;

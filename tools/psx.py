@@ -16,7 +16,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 from disc import RAW_SECTOR, Image, WrongDisc, group, picture, read_cue, rgb, write_wav
-from psx_pictures import VideoMemory, any_kind, entries, packed, plain, tiled
+from psx_pictures import PaletteMemory, VideoMemory, any_kind, entries, packed, plain, tiled
 
 PREGAP = 150  # sectors of silence that the audio track's file begins with
 FORM_1 = 24  # where the data of a sector begins
@@ -88,10 +88,23 @@ SCREENS = [  # name, file of tiles, picture of the video memory, name in the fil
 ]
 
 
+def darkened(pixel: int, light: int) -> int:
+    red, green, blue = channels(pixel)
+    return pixel & 0x8000 | blue * light // 128 << 10 | green * light // 128 << 5 | red * light // 128
+
+
+def light_of(met: bytes, name: str) -> int:
+    """How bright the game shows it, of 128: before its name in the .DEF. Half for FINAL, all for the others."""
+    at = met.find(f"{name}.bgd".lower().encode())
+    return met[at - 3] if at > 3 else 128
+
+
 def screen(data: Path, tiles: str, tim: str, name: str) -> bytes:
     met = (data / tiles).read_bytes()
     where = entries(met)
     pixels = tiled(met, where[f"{name}.BGD"], where[f"{name}.CEL"], VideoMemory((data / tim).read_bytes()), 20, 15)
+    if (light := light_of(met, name)) < 128:
+        pixels = array("H", (darkened(p, light) for p in pixels))
     pixels = array("H", (p | 0x8000 if p else 0 for p in pixels))  # the highest bit: something is there
     pixels.byteswap()
     return pixels.tobytes()
@@ -333,6 +346,19 @@ def ships(data: Path) -> bytes:
     return result
 
 
+def race(data: Path) -> bytes:
+    """The background of Space Race: how many tiles, the tiles, then three maps of 64 x 64 (space_race.c)."""
+    met = (data / "JOHN/SPACE/SPACE.BIN").read_bytes()
+    where = entries(met)
+    memory = PaletteMemory((data / "JOHN/SPACE/BG.TIM").read_bytes())
+    size, none = 64 * 64, 0xFFFF
+    maps = [struct.unpack_from(f"<{size}H", met, where[f"{name}BG.BGD"] + 20) for name in ("FRONT", "MID", "BACK")]
+    used = sorted({n for numbers in maps for n in numbers} - {none})
+    tiles = b"".join(memory.tile(met, where["BG.CEL"] + 20 + 8 * n).tobytes() for n in used)
+    place = {n: i for i, n in enumerate(used)} | {none: none}
+    return struct.pack("<H", len(used)) + tiles + b"".join(struct.pack(f"<{size}H", *map(place.get, m)) for m in maps)
+
+
 # ----------------------------------------------------------------
 def extract(cue: Path, out: Path) -> None:
     image, files = open_disc(cue)
@@ -354,6 +380,7 @@ def extract(cue: Path, out: Path) -> None:
     screens = sum(map(bool, made.values()))
     made["PADS"] = attempt("PADS", pads)
     made["LETTERS"] = attempt("LETTERS", lettering)
+    made["RACE"] = attempt("RACE", race)
     groups = (poses, furniture, in_match_and_lockers, main_menu, player_selection, ships)
     made["SPRITES"] = b"".join(attempt(f"small pictures ({make.__name__})", make) for make in groups)
     for name, content in made.items():

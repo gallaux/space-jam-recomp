@@ -130,15 +130,22 @@ def slowly(begin: float, end: float, what: str, work: Callable[[], object], seco
         clock.join()
 
 
-def unpack_discs(request: Request, before: dict[str, str]) -> dict[str, str]:
+def unpacked_from(said: str | None) -> Path | None:
+    """The disc of the last time, if it is still there."""
+    image = Path(said.split("|")[0]) if said else None
+    return image if image and image.exists() else None
+
+
+def unpack_discs(request: Request, before: dict[str, str], is_new_release: bool) -> dict[str, str]:
+    """A new release may take more from the same discs."""
     now = {name: said for name, said in before.items() if name in INPUTS}
     for number, (name, version) in enumerate(INPUTS.items()):
-        image = request.images.get(name)
+        image = request.images.get(name) or (unpacked_from(now.get(name)) if is_new_release else None)
         if not image:
             continue
         if not image.exists():
             raise wrong(name, "The file is not there any more.")
-        if now.get(name) == described(image) and (request.build / version.folder).exists():
+        if not is_new_release and now.get(name) == described(image) and (request.build / version.folder).exists():
             continue
         begin = 0.02 + 0.07 * number
         try:
@@ -188,7 +195,7 @@ def prepare(request: Request) -> None:
     build.mkdir(parents=True, exist_ok=True)
     for left in [*build.glob("*.new"), build / "gen"]:  # of a run that was stopped
         shutil.rmtree(left, ignore_errors=True)
-    now = unpack_discs(request, before)
+    now = unpack_discs(request, before, is_new_release=before.get("release") != release)
     if not (build / "data/SJ.EXE").exists():
         raise wrong("game", "The DOS version of Space Jam is needed: an .iso image of its CD.")
     request.done.unlink(missing_ok=True)

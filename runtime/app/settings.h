@@ -24,6 +24,7 @@ enum {
     S_SONG,
     S_LOADING,
     S_COSTUMES,
+    S_NAMES,
     S_CHEAT,
     NSETTING = S_CHEAT + 17
 };

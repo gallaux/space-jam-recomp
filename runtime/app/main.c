@@ -62,6 +62,7 @@ void host_apply(int s) {
     case S_LETTERS: letters_on = now; break;
     case S_SHADOWS: shadows_solid = now; break;
     case S_OUTLINES: outlines_on = now; break;
+    case S_NAMES: names_on = now; break;
     case S_COSTUMES: costumes_on = now; break;
     case S_SHIPS: race_ship[0] = race_ship[1] = now ? 0 : ANY_SHIP; break;
     case S_SONG: menu_song = now; break;
@@ -257,6 +258,7 @@ static void next_here(void) {
 void host_frame(void) {
     static int16_t pcm[2 * SOUND_MAX_FRAMES];
     const int samples = sound_due();
+    double slower;
     int code;
     sound_mix(pcm, samples);
     if (game_left(&code)) {
@@ -271,7 +273,8 @@ void host_frame(void) {
         return;
     }
     if (script_frames) add_to_checksum();
-    due += audio_play(pcm, samples);
+    slower = net_slower();
+    due += slower + audio_play(pcm, samples, slower);
     screen_present(frame < said_until ? said : NULL);
     wait_until_due();
     if (++frame == script_frames) host_exit(0);

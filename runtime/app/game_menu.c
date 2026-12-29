@@ -200,7 +200,7 @@ static void fill_controls_page(void) {
 
 static void fill(void) {
     static const uint8_t display[] = {S_FULLSCREEN, S_WIDE, S_FILTER, S_SHAPE, S_SCALING, S_WHOLE, S_VSYNC};
-    static const uint8_t looks[] = {S_COSTUMES, S_CHEAT + CHEAT_COURTS, S_SHIPS, S_OUTLINES, S_SHADOWS};
+    static const uint8_t looks[] = {S_COSTUMES, S_CHEAT + CHEAT_COURTS, S_SHIPS, S_OUTLINES, S_SHADOWS, S_NAMES};
     static const uint8_t versions[] = {S_PICTURES, S_MUSIC, S_SPEECH, S_PADS, S_LETTERS};
     int i;
     n_rows = 0;

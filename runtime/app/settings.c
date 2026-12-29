@@ -59,6 +59,7 @@ const Feature feature[NSETTING] = {
     {P_GAME, "Loading screen", "2.5 seconds before a match. Off: it starts at once. Online, the host's choice.",
      on_off},
     {P_LOOKS, "B-Ball costumes", "Seven players as on the SNES, in matches. Needs Looney Tunes B-Ball.", NULL},
+    {P_LOOKS, "Player names", "Online only: each person's name under their player.", NULL},
     {P_CHEATS, "Big Tune Squad", "Giant toons.", NULL},
     {P_CHEATS, "Little Tune Squad", "Tiny toons.", NULL},
     {P_CHEATS, "Big Monstars", "Giant Monstars.", NULL},
@@ -78,12 +79,14 @@ const Feature feature[NSETTING] = {
     {P_CHEATS, "No AI", "The computer players stand still.", NULL},
 };
 static const char *const ini_name[NSETTING] = {
-    "filter",         "scaling",   "shape",        "whole_size",   "fullscreen",      "vsync",
-    "pictures",       "music",     "commentary",   "volume",       "controllers",     "widescreen",
-    "lettering",      "shadows",   "outlines",     "race_ships",   "menu_music",      "loading_screen",
-    "bball_costumes", "big_toons", "little_toons", "big_monstars", "little_monstars", "alwaysmakeshot",
-    "alwaysdunk",     "fadeaways", "superpush",    "superjump",    "endlessturbo",    "turbofly",
-    "lowgrav",        "fastgame",  "noshotclock",  "noinbounds",   "courts",          "noai"};
+    "filter",      "scaling",      "shape",          "whole_size",      "fullscreen",
+    "vsync",       "pictures",     "music",          "commentary",      "volume",
+    "controllers", "widescreen",   "lettering",      "shadows",         "outlines",
+    "race_ships",  "menu_music",   "loading_screen", "bball_costumes",  "player_names",
+    "big_toons",   "little_toons", "big_monstars",   "little_monstars", "alwaysmakeshot",
+    "alwaysdunk",  "fadeaways",    "superpush",      "superjump",       "endlessturbo",
+    "turbofly",    "lowgrav",      "fastgame",       "noshotclock",     "noinbounds",
+    "courts",      "noai"};
 
 static int choices(int s) {
     int n = 0;

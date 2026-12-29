@@ -11,6 +11,7 @@
 #include "match.h"
 #include "match_art.h"
 #include "recomp_sj.h"
+#include "sprites.h"
 #include "snap.h"
 
 #define NO_FLOOR  RD32(G(0x138738u)) /* the court is only a picture */
@@ -87,11 +88,11 @@ static void draw_behind(void) {
 
 static void draw_floor(void) { /* 0x263d4 */
     const uint32_t floor = FLOOR, px = RD32(floor + 8), to = TARGET;
-    const int w = RD16(floor), h = RD16(floor + 2);
-    int row;
-    for (row = 0; row < h; row++) {
-        const int y = CAMERA_Y + row;
+    const int w = RD16(floor);
+    int row, y;
+    for (row = 0; CAMERA_Y + row < FLOOR_END; row++) {
         int from = floor_x(row) + drawing.moved, x = 0, n = SCREEN_W;
+        y = CAMERA_Y + row;
         if (y < 0 || y >= SCREEN_H) continue;
         if (from < 0) {
             x = -from;
@@ -103,6 +104,10 @@ static void draw_floor(void) { /* 0x263d4 */
         memcpy(M + ((to + (uint32_t)(y * SCREEN_W + x)) & MEM_MASK),
                M + ((px + (uint32_t)(row * w + from)) & MEM_MASK), (size_t)n);
         touch(to + (uint32_t)(y * SCREEN_W + x), (uint32_t)n);
+    }
+    for (y = FLOOR_END; y > SCREEN_H / 2 && y < SCREEN_H; y++) {
+        memcpy(M + to + y * SCREEN_W, M + to + (2 * FLOOR_END - 2 - y) * SCREEN_W, SCREEN_W);
+        touch(to + (uint32_t)(y * SCREEN_W), SCREEN_W);
     }
 }
 
@@ -208,6 +213,7 @@ static void put_front(const uint8_t *over) {
             const int at = y * SCREEN_W + x, to = wide_place(x, y);
             if (front_colour[at]) wide.front[to] = front_colour[at];
             if (!over[at] || front_hidden[at]) continue;
+            if (y >= FLOOR_END && !front_corner[at]) continue; /* the game leaves there what was there before */
             if (flag_at(at)) {
                 put_glass(to, wide.shown[at], 128, 0);
                 continue;
@@ -263,6 +269,7 @@ static void draw_again(void) {
     regions = snap_regions();
     drawing.on = rt_no_time = 1;
     wide.has_court = 0;
+    names_begin();
 #define START_AGAIN() (cpu = was, put_memory_back())
     drawing.plain = 1;
     drawn_over = find_overlay(over);
@@ -290,12 +297,19 @@ static void draw_again(void) {
 }
 
 void F_00028698(void) { /* it copies the finished picture to the screen */
-    if (RD32(R(4)) == G(0x178e3u)) {
+
+    enum { IN_MATCH = 0x178e3, IN_RACE = 0x4e560 };
+
+    const uint32_t caller = RD32(R(4)) - REBASE;
+    if (caller == IN_MATCH && !rt_rehearsing) {
         if (wide_on || enhance_use[USE_PICTURES] || outlines_on || costumes_worn()) {
             draw_again();
             art_front_done();
         } else
             wide.there = 0;
     }
+    if (caller == IN_MATCH) shoot_out_done();
+    if (caller == IN_RACE) race_done();
     F_00028698_orig();
+    if (caller == IN_MATCH || caller == IN_RACE) rt_wait_for_tick();
 }

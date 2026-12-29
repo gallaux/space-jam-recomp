@@ -66,10 +66,12 @@ void locker_paint(const Canvas *canvas, uint32_t (*room)(int x, int y));
  */
 #define ANY_SHIP 8
 extern int race_ship[2];
-void race_file(const char *name);          /* a file was opened: does a race begin, or something else? */
-void ship_drawn(uint32_t e, int x, int y); /* the game is about to draw the picture e */
-int ships_seen(const uint8_t *screen);
-void ships_paint(const Canvas *canvas);
+void race_file(const char *name); /* a file was opened: does a race begin, or something else? */
+int race_is_drawn(void);          /* with the PlayStation's pictures */
+void race_draws(void (*as_the_game)(void), int is_plain); /* the game is about to draw something */
+void race_done(void);                                     /* its picture is about to be shown */
+int race_picture(uint32_t *out, const uint8_t *screen);
+int race_paused(uint32_t *out); /* SCREEN_PIXELS of them */
 
 extern int letters_on;
 void letters_init(const char *psx_dir);

@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "code.h"
 #include "consoles.h"
 #include "cpu.h"
 #include "menu_paint.h"
@@ -243,6 +244,35 @@ static void test_letters(void) {
     }
 }
 
+static void test_codes(void) {
+    static const char *const addresses[] = {"1.2.3.4:7996", "255.255.255.255:7996", "0.0.0.1:7996", "203.0.113.77:1",
+                                            "198.51.100.9:65535"};
+    char code[20], address[40], text[20];
+    int i, k, found = 0, wrong = 0;
+    for (i = 0; i < (int)(sizeof addresses / sizeof *addresses); i++) {
+        CHECK(code_of_address(addresses[i], code, sizeof code));
+        CHECK(strlen(code) == (i < 3 ? 8 : 11));
+        CHECK(address_of_code(code, address, sizeof address) && !strcmp(address, addresses[i]));
+        for (k = 0; code[k]; k++) /* as somebody may type it */
+            if (code[k] >= 'A') code[k] = (char)(code[k] + 'a' - 'A');
+        CHECK(address_of_code(code, address, sizeof address) && !strcmp(address, addresses[i]));
+    }
+    CHECK(code_of_address("1.2.3.4", code, sizeof code) && address_of_code(code, address, sizeof address));
+    CHECK(!strcmp(address, "1.2.3.4:7996"));
+    for (i = 0; code[i]; i++) /* one letter wrong */
+        for (k = 0; k < 26 && code[i] != '-'; k++) {
+            strcpy(text, code);
+            text[i] = (char)('A' + k);
+            if (address_of_code(text, address, sizeof address) && !strcmp(address, "1.2.3.4:7996")) continue;
+            wrong++;
+            found += !address_of_code(text, address, sizeof address);
+        }
+    CHECK(found * 10 > wrong * 7);
+    CHECK(!code_of_address("example.com:7996", code, sizeof code));
+    CHECK(!address_of_code("1.2.3.4:7996", address, sizeof address) && !address_of_code("", address, sizeof address));
+    CHECK(!address_of_code("example.com", address, sizeof address));
+}
+
 int main(void) {
     static const struct {
         const char *name;
@@ -254,7 +284,8 @@ int main(void) {
                  {"snapshots", test_snapshots},
                  {"files", test_files},
                  {"settings", test_settings},
-                 {"letters", test_letters}};
+                 {"letters", test_letters},
+                 {"online codes", test_codes}};
 
     size_t i;
     for (i = 0; i < sizeof tests / sizeof *tests; i++) {

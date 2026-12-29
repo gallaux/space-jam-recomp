@@ -1,111 +1,116 @@
 {
+ "Space Race after a quarter": {
+  "game": "40625746",
+  "sound": "9d4b5d69",
+  "pictures": "a10258cc"
+ },
  "credits": {
-  "game": "f1dee8b1",
-  "sound": "88ca4e79",
-  "pictures": "456bbebf"
+  "game": "73fa6c9f",
+  "sound": "403e4c01",
+  "pictures": "4fb755a2"
  },
  "four players": {
-  "game": "acdaa5a0",
-  "sound": "ab3b5ad5"
+  "game": "9a367537",
+  "sound": "57b47d71"
  },
  "four players, PlayStation controllers": {
-  "game": "6b0cdc72",
-  "sound": "8e246865",
+  "game": "7bc42cb2",
+  "sound": "b6821171",
   "pictures": "7a41f75d"
  },
  "four players, Saturn controllers": {
-  "game": "6b0cdc72",
-  "sound": "8e246865",
+  "game": "7bc42cb2",
+  "sound": "b6821171",
   "pictures": "37eb1f3f"
  },
  "four players, rewound": {
-  "game": "acdaa5a0",
-  "sound": "ab3b5ad5"
+  "game": "9a367537",
+  "sound": "57b47d71"
  },
  "match": {
-  "game": "63b94bfd",
-  "sound": "edc665e9"
+  "game": "5f73d2ea",
+  "sound": "ddc268a1"
  },
  "match, costumes": {
-  "game": "a692a338",
-  "sound": "ae5a4799",
-  "pictures": "eed59677"
+  "game": "e4dfa995",
+  "sound": "e413de49",
+  "pictures": "3ec8c4f5"
  },
  "match, improved": {
-  "game": "63b94bfd",
-  "sound": "21dab85d",
-  "pictures": "171897e3"
+  "game": "5f73d2ea",
+  "sound": "00ff00c5",
+  "pictures": "ff12727e"
  },
  "match, rewound": {
-  "game": "63b94bfd",
-  "sound": "21dab85d"
+  "game": "5f73d2ea",
+  "sound": "00ff00c5"
  },
  "mini-game 1": {
-  "game": "01387abc",
-  "sound": "6c5e145a",
-  "pictures": "f82d98c6"
+  "game": "f903b12f",
+  "sound": "51cb6eb5",
+  "pictures": "fcc22c82"
  },
  "mini-game 2": {
-  "game": "8034bc63",
-  "sound": "4f711ead",
-  "pictures": "1d8a7479"
+  "game": "c097f487",
+  "sound": "9e3d74e5",
+  "pictures": "c55c88dc"
  },
  "mini-game 3": {
-  "game": "0ca88d11",
-  "sound": "b08d4ce5",
-  "pictures": "537c77b1"
+  "game": "07dbdc10",
+  "sound": "3e86a6b1",
+  "pictures": "c3d8d624"
  },
  "mini-game 4": {
-  "game": "319b0dcc",
-  "sound": "af9b6235",
-  "pictures": "01bc751a"
+  "game": "84187c16",
+  "sound": "d3af17a5",
+  "pictures": "15e5c7f4"
  },
  "mini-game 5": {
-  "game": "ac4ae972",
-  "sound": "40ba1181",
-  "pictures": "617ef821"
+  "game": "9eeb034e",
+  "sound": "0cf77979",
+  "pictures": "19552abb"
  },
  "mini-game 6": {
-  "game": "7ad142a7",
-  "sound": "24e819c5",
-  "pictures": "ac254f0a"
+  "game": "50ad7e24",
+  "sound": "c6b8f1f4",
+  "pictures": "47905d57"
  },
  "pause": {
-  "game": "2181487e",
-  "sound": "95be4ca5",
-  "pictures": "aacdb827"
+  "game": "05a02034",
+  "sound": "8dafcfd5",
+  "pictures": "6428dc79"
  },
  "running and shooting": {
-  "game": "a692a338",
-  "sound": "b86f0c01"
+  "game": "e4dfa995",
+  "sound": "771ee7d1"
  },
  "tournament": {
-  "game": "fe68d073",
-  "sound": "38780fc1"
+  "game": "860e62cb",
+  "sound": "a598ad91"
  },
  "tournament film": {
-  "game": "af048ed8",
-  "sound": "a1c4f365",
-  "pictures": "0773dc71"
+  "game": "f4795eb5",
+  "sound": "e668863d",
+  "pictures": "c8dccb75"
  },
  "tournament, controller alone": {
-  "game": "b28b28d1",
-  "sound": "484f7be9",
-  "pictures": "be9eb80d"
+  "game": "35ed6c57",
+  "sound": "e98fa48d",
+  "pictures": "7885f419"
  },
  "tournament, improved": {
-  "game": "fe68d073",
-  "sound": "aa8d4431",
-  "pictures": "39a5d0a6"
+  "game": "860e62cb",
+  "sound": "d55a11dd",
+  "pictures": "665f9d35"
  },
  "tournament, keyboards alone": {
-  "game": "7b76ca58",
-  "sound": "0b04a42d",
-  "pictures": "1e4262a5"
+  "game": "a9596cc6",
+  "sound": "dab49789",
+  "pictures": "7f5b2f0b"
  },
  "widescreen without the other discs": {
-  "game": "a692a338",
-  "sound": "b86f0c01",
-  "pictures": "e0d152ee"
+  "game": "e4dfa995",
+  "sound": "771ee7d1",
+  "pictures": "514bfc5c"
  }
 }

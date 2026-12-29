@@ -10,6 +10,7 @@
  *     pause_menu.c     what the game does to its colours when it pauses, and its menu */
 #pragma once
 #include <stdint.h>
+#include "canvas.h"
 #include "consoles.h"
 #include "cpu.h"
 #include "rt.h"
@@ -23,6 +24,10 @@
 #define BEHIND   RD32(G(0x138ec8u))              /* what is behind the floor, the same */
 #define CAMERA_X ((int32_t)RD32(G(0x138714u)))
 #define CAMERA_Y ((int32_t)RD32(G(0x138718u)))
+
+/* The first row below the floor. When the ground shakes the floor can end above the screen's edge: its last rows
+ * are repeated from there, backwards. */
+#define FLOOR_END (CAMERA_Y + (int)RD16(FLOOR + 2))
 
 /* Where the floor's row begins: each somewhat further, for the perspective. */
 int floor_x(int row);
@@ -71,6 +76,21 @@ int wide_place(int x, int y); /* where a pixel goes of what the game has in fron
 
 /* ------------------------------------------------------------------ the parts */
 uint32_t rgb_of_player(int player);
+
+#define MARK_HALF_W 18
+#define MARK_HALF_H 10
+
+enum { MARK_OUTSIDE, MARK_EDGE, MARK_INSIDE };
+
+int mark_part(int x, int y); /* of the oval under a player */
+void names_begin(void);      /* a new picture: nobody is anywhere yet */
+void names_place(int player, int x, int y);
+void names_paint(uint32_t *out, int w, int rows);
+int shoot_out_is_on(void);
+void shoot_out_mark(void (*as_the_game)(void), int player, int full); /* the game draws one there */
+void shoot_out_done(void);
+int shoot_out_lift(const uint8_t *screen, uint8_t *without);
+void shoot_out_put(const Canvas *c);
 int player_of_mark(uint32_t colour); /* 1 to 4, 0 = nobody's */
 int flag_at(int at);                 /* the shot clock's flag is there in the game's own picture */
 void flag_done(void);

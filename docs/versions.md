@@ -10,7 +10,7 @@ The three games share their artwork and recordings. What differs is what each co
 | Rules, controls, timing | **DOS** | It is the program that runs, and the most complete: see [How they play](#how-they-play) |
 | Players in matches | **DOS** | The same drawings and nearly the same colours on all three, but the consoles' were packed with loss: stray dots, and blue specks on the green Monstar. PlayStation adds a black outline: F1 > Looks > Player outlines draws one around the DOS players |
 | Courts, also the 7 hidden ones | **PlayStation**; **Saturn** for the moon | 256 colours of their own; on DOS they share 256 with everything else. Some PlayStation backgrounds end in black lines above the floor: they are filled, and so is the black under the arena's front seats, which is on all three discs |
-| Mark under your player | **PlayStation**'s way | An oval, filled when you have the ball, instead of a flat diamond. Its colours too: cyan, red, yellow, green for players 1 to 4, on the controllers and portraits as well |
+| Mark under your player, in matches and Shoot Out | **PlayStation**'s way | An oval, filled when you have the ball, instead of a flat diamond. Its colours too: cyan, red, yellow, green for players 1 to 4, on the controllers and portraits as well |
 | In a match: portraits, turbo bar, scoreboard, shot clock, signs, ball, pause pointer | **PlayStation** | Cleaner drawings with a whole outline. The portraits have a frame in the colour of the player's mark. DOS leaves out every fifth line of the portraits. "Overtime" and "Half-time" only exist on DOS |
 | Marvin, the referee | **DOS** | Brighter. He turns to the ball and has a shadow, as on PlayStation: the DOS game leaves him looking right, and its shadow cannot be seen on the dark floor |
 | Locker room, its doors, pipes and what is behind them | **PlayStation** | Larger picture, its own colours. Bugs, the alien, the clock and the shoe stay the DOS version's |
@@ -31,7 +31,7 @@ The three games share their artwork and recordings. What differs is what each co
 | Match volumes | **PlayStation**'s | Crowd and drums 15.6 dB below the effects, commentary 3.2. DOS plays all but the drums equally loud |
 | Commentary | **Saturn** | Uncompressed CD audio; 22 kHz on DOS, 4-bit on PlayStation. DOS fills the few lines Saturn lacks |
 | Sound effects | **DOS** | 16-bit; Saturn's are 8-bit (297 of 320), PlayStation's 4-bit. Two that DOS has at 11 kHz are the PlayStation's |
-| Space Race | **DOS**, with **PlayStation**'s ships | The same in all three. PlayStation has seven more ships, two of which fly in each race. Off: F1 > Looks > Extra ships |
+| Space Race | **DOS**, with **PlayStation**'s background, bars and ships | Three layers of stars and darkened planets that scroll separately, and more of them; bars that one sees through, blue, red and purple. PlayStation has seven more ships, two of which fly in each race. Off: F1 > Looks > Extra ships |
 | Trophy room and its furniture | **PlayStation** | Its own colours. The dog is **Saturn**'s. Shoes, toys and shorts stay the DOS version's, and so do Daffy and the alien, as in matches |
 | Controllers on Select Team | **PlayStation** | Clearest to read. Or DOS, Saturn: F1 > Versions |
 | Menu lettering | **DOS** | Or PlayStation: F1 > Versions. The F1 menu's letters are the DOS options screen's, drawn again: no version has them all |

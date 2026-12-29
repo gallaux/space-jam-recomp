@@ -114,10 +114,17 @@ SCENARIOS = {
     "match, rewound": Scenario(9000, TO_MATCH, [*BEST, "--rewind", "12"], 0, "match"),
     "four players, rewound": Scenario(9400, FOUR_PADS, ["--rewind", "12"], 0, "four players"),
 }
+SCENARIOS["Space Race after a quarter"] = Scenario(
+    9400,
+    TO_MATCH + press(RIGHT, 7060, 7120, 7180) + press(ENTER, 7400, 7700, 8000) + press(ESC, 8900) + press(ENTER, 9100),
+    [*BEST, "--poke", "6000:138748:100"],  # the quarter's last seconds
+    60,
+)
 SCENARIOS |= {f"mini-game {n}": Scenario(5000, MINIGAME, [*BEST, "--mini", str(n)], 60) for n in range(1, 7)}
 
 RESULT = re.compile(
-    r"exit code (?P<code>-?\d+), .* sound (?P<sound>\w{8}), pictures (?P<pictures>\w{8}), checksum (?P<game>\w{8})"
+    r"exit code (?P<code>-?\d+), .* speed (?P<speed>\d+) %, "
+    r".* sound (?P<sound>\w{8}), pictures (?P<pictures>\w{8}), checksum (?P<game>\w{8})"
 )
 
 
@@ -143,6 +150,8 @@ def run(exe: Path, scenario: Scenario) -> dict[str, str]:
     found = RESULT.search(done.stderr)
     if not found or found["code"] != "0":
         return {"error": done.stderr[-400:].strip() or f"exit code {done.returncode}"}
+    if not 98 <= int(found["speed"]) <= 102:
+        return {"error": f"it runs at {found['speed']} % of the game's speed"}
     return {what: found[what] for what in ("game", "sound", *(["pictures"] if scenario.every else []))}
 
 

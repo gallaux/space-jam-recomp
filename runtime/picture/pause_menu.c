@@ -382,17 +382,20 @@ static void put_console_gun(uint32_t *out, const PauseDrawn *d, const uint8_t *s
 
 int pause_picture(uint32_t *out, const uint8_t *screen) {
     const PauseDrawn *d = &pause_drawn;
+    static uint32_t race[SCREEN_PIXELS];
     const Canvas canvas = {out, ENH_W, ENH_PER_DOS_LINE, screen, palette_now};
-    int at;
+    int at, in_race;
     if (!d->there || !enhance_use[USE_PICTURES] || !is_on_screen(d, screen)) return 0;
     enhance_what = "pause";
     gun.s = sprites_named("pt", 0);
     read_palette();
+    in_race = race_paused(race);
     for (at = 0; at < SCREEN_PIXELS; at++) {
         const int x = at % SCREEN_W, y = at / SCREEN_W, u = x - d->x, v = y - d->y;
         const int inside = u > 7 && u < PANEL_W - 8 && v > 8 && v < PANEL_H - 9, gun_here = is_gun(d, screen, x, y);
         uint32_t rgb = palette_now[gun_here && gun.s.px ? below_gun(d, x, y) : screen[at]];
         if (is_panel(d, x, y) && !(gun_here && !gun.s.px)) rgb = purple(rgb, inside);
+        if (in_race && !is_panel(d, x, y) && !(gun_here && !gun.s.px)) rgb = race[at];
         canvas_put(&canvas, at, rgb);
     }
     if (gun.s.px) put_console_gun(out, d, screen);

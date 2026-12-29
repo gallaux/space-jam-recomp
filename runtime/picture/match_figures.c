@@ -126,7 +126,10 @@ static int is_in_costume(int scaled, int mirrored) {
 static void draw_picture(void (*as_the_game)(void), int scaled, int mirrored) {
     const int size = size_now(scaled);
     int done;
-    if (!drawing.on && !scaled && !mirrored) ship_drawn(R(0), (int32_t)R(2), (int32_t)R(3));
+    if (!drawing.on && race_is_drawn()) {
+        race_draws(as_the_game, !scaled && !mirrored);
+        return;
+    }
     move_it(size);
     if (!(done = is_in_costume(scaled, mirrored)) && (art_wanted || art_costumes)) {
         const Place p = place_of(scaled, mirrored);

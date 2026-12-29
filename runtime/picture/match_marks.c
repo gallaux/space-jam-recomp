@@ -52,21 +52,25 @@ uint32_t mark_colour(int device) {
 /* ------------------------------------------------------------------ the marks
  * The DOS game marks a person's player with a diamond. The PlayStation has an oval of 36 x 21, empty, or full for the
  * one with the ball. */
-static void draw_oval(int middle_x, int middle_y, uint8_t colour, int full, int player) {
-    enum { HALF_H = 10 };
+int mark_part(int x, int y) { /* from its middle */
+    static const uint8_t half_w[MARK_HALF_H + 1] = {18, 18, 18, 17, 17, 16, 15, 14, 12, 9, 6};
+    const int row = abs(y), outer = row > MARK_HALF_H ? 0 : half_w[row];
+    int inner = row >= MARK_HALF_H ? 0 : half_w[row + 1] - 1;
+    if (inner > outer - 2) inner = outer - 2;
+    if (x < -outer || x >= outer) return MARK_OUTSIDE;
+    return x < -inner || x >= inner ? MARK_EDGE : MARK_INSIDE;
+}
 
-    static const uint8_t half_w[HALF_H + 1] = {18, 18, 18, 17, 17, 16, 15, 14, 12, 9, 6};
+static void draw_oval(int middle_x, int middle_y, uint8_t colour, int full, int player) {
     const uint32_t to = TARGET;
     int i, j;
-    for (j = -HALF_H; j <= HALF_H; j++) {
-        const int y = middle_y + j, outer = half_w[abs(j)];
-        int inner = abs(j) == HALF_H ? 0 : half_w[abs(j) + 1] - 1;
+    for (j = -MARK_HALF_H; j <= MARK_HALF_H; j++) {
+        const int y = middle_y + j;
         if (y < 0 || y >= SCREEN_H) continue;
-        if (inner > outer - 2) inner = outer - 2;
-        for (i = -outer; i < outer; i++) {
-            const int x = middle_x + i, at = y * SCREEN_W + x, is_edge = i < -inner || i >= inner;
-            if (x < 0 || x >= SCREEN_W || (!is_edge && !full)) continue;
-            if (is_edge)
+        for (i = -MARK_HALF_W; i < MARK_HALF_W; i++) {
+            const int x = middle_x + i, at = y * SCREEN_W + x, part = mark_part(i, j);
+            if (x < 0 || x >= SCREEN_W || part == MARK_OUTSIDE || (part == MARK_INSIDE && !full)) continue;
+            if (part == MARK_EDGE)
                 notes.in_mark[at] = 0;
             else if (!notes.in_mark[at]) {
                 notes.below_mark[at] = M[to + (uint32_t)at];
@@ -106,11 +110,16 @@ static void draw_arrow(int player) {
 
 void F_000235d0(void) { /* EAX, EDX where, EBX its colour */
     const int ours = drawing.on && !drawing.plain, player = ours ? player_of_mark(R(3)) : 0;
+    if (!drawing.on && shoot_out_is_on() && !rt_rehearsing) {
+        shoot_out_mark(F_000235d0_orig, player_of_mark(R(3)), has_ball(RD32(R(4)) - G(0)));
+        return;
+    }
     if (drawing.on) R(0) -= (uint32_t)drawing.moved;
     if (player) R(3) = drawn_colour(player);
     if (ours && enhance_use[USE_PICTURES]) {
         const int x = (int32_t)R(0) + 3, y = (int32_t)R(2) - 1;
         if (x >= -14 && x < SCREEN_W + 14) { /* else at the edge, an arrow */
+            names_place(player, x + drawing.moved - drawing.left, y);
             draw_oval(x, y > 192 ? 192 : y, (uint8_t)R(3), has_ball(RD32(R(4)) - G(0)), player);
             R(0) = 0;
             RET(0);

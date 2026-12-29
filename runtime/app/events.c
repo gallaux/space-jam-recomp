@@ -223,7 +223,7 @@ static void online_goes_on(void) { /* with nothing pressed here */
     game_step();
     n = sound_due();
     sound_mix(pcm, n);
-    audio_play(pcm, n);
+    audio_play(pcm, n, 0);
     screen_take();
     frame++;
     if (now_ms() > next + 100) next = now_ms();

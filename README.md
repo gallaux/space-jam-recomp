@@ -113,7 +113,8 @@ Main menu > **Online Play**. Two to four people on two to four computers, one or
 
 - The host chooses a match or a mini-game (left / right). Later, Online Play starts another mini-game without leaving.
 - Mini-games have one player a side, as in the original: with more people, teammates take turns.
-- Same network: the game shows up in the list. Otherwise type the address the host's screen shows.
+- Same network: the game shows up in the list. Otherwise choose Type a Code, and type the one on the host's screen.
+- Names under the players: F1 > Looks > Player names.
 - If others cannot join, open UDP port 7996 in the host's router.
 - Everybody needs the DOS disc and the same version of this program. The other discs make no difference; B-Ball costumes are each player's own choice.
 

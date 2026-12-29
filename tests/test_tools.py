@@ -9,13 +9,16 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(ROOT / "tools"))
+sys.path[:0] = [str(ROOT / "tools"), str(ROOT)]
 
 import psx_pictures  # noqa: E402
 from disc import DATA, RAW_SECTOR, Image, WrongDisc, group, read_cue, rgb  # noqa: E402
 from saturn import Bits, PictureFile  # noqa: E402
+
+import setup  # noqa: E402
 
 
 def record(name: bytes, sector: int, size: int, folder: bool = False) -> bytes:
@@ -104,6 +107,20 @@ class Pictures(unittest.TestCase):
         colours, pictures = psx_pictures.plain(data)
         self.assertEqual(colours, [0, 0x1F])
         self.assertEqual(pictures, [(8, 4, (bytes(4) + b"\1" * 4) * 4)])
+
+
+class Updates(unittest.TestCase):
+    def test_new_release_unpacks_again(self) -> None:
+        with tempfile.TemporaryDirectory() as folder, mock.patch.object(setup.discs, "unpack") as unpack:
+            disc = Path(folder) / "game.iso"
+            disc.write_bytes(b"disc")
+            request = setup.Request(Path(folder))
+            before = {"game": setup.described(disc), "saturn": f"{folder}/gone.cue|1|2"}
+            (request.build / setup.INPUTS["game"].folder).mkdir(parents=True)
+            self.assertEqual(setup.unpack_discs(request, before, is_new_release=False), before)
+            unpack.assert_not_called()
+            self.assertEqual(setup.unpack_discs(request, before, is_new_release=True), before)
+            self.assertEqual([call.args[1] for call in unpack.call_args_list], [disc.resolve()])
 
 
 class LauncherFile(unittest.TestCase):

@@ -44,4 +44,5 @@ enum { PADS_DOS, PADS_PSX, PADS_SATURN };
 
 extern int enhance_pads; /* whose controllers are shown */
 
+extern int names_on;             /* under the players, online (player_names.c) */
 extern const char *enhance_what; /* tests: what is being replaced */

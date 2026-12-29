@@ -10,10 +10,11 @@
 #include "recomp_sj.h"
 #include "consoles.h"
 #include "enhance.h"
+#include "match.h"
 #include "sprites.h"
 
 /* ------------------------------------------------------------------ the consoles' pictures */
-#define MOST_GROUPS 160
+#define MOST_GROUPS 256
 #define PALETTE     768
 
 static struct Group {
@@ -134,7 +135,10 @@ void sprites_file(const char *path) {
     static const char *const names[] = {"fluff.csf", "tune.csf", "hall.csf", "tourn.csf", "main.csf", "shootout.csf"};
     int i;
     for (i = 0; i < (int)(sizeof names / sizeof *names); i++)
-        if (same_ending(path, names[i])) file = i;
+        if (same_ending(path, names[i])) {
+            file = i;
+            wide.there = 0; /* what was on the screen of a match is over */
+        }
     race_file(path);
 }
 

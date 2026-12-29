@@ -158,6 +158,7 @@ int wide_picture(uint32_t *out) {
                      (uint32_t)(c[2] * 255 / 63);
     }
     paint_match(out, palette, &p);
+    if (!paused) names_paint(out, drawing.w, 1);
     if (paused) paint_front(out, &p);
     if (sign.there) paint_sign(out, &sign, &p);
     if (paused && better) pause_paint_panel(&p, out);
