@@ -23,7 +23,7 @@ jobs:
       - uses: actions/setup-python@v7
         with: { python-version: "3.12" }
       - run: python tools/check_clean.py --no-disc
-      - run: pip install -q ruff==0.17.*
+      - run: pip install -q ruff==0.17.* capstone==5.*
       - run: ruff check . && ruff format --check .
       - run: python -m unittest discover tests
       - run: pip install -q check-jsonschema && check-jsonschema --schemafile https://recomplauncher.com/schema/recomplauncher.json recomplauncher.json
